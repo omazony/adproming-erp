@@ -1,7 +1,10 @@
 ﻿// ASCII only so that string offsets equal byte offsets.
-export function sample() {
-  const stream =
-    "BT /F 20 Tf 50 730 Td (AD Proming | DEMO) Tj 0 -48 Td /F 14 Tf (Testni prilog bez pravne vaznosti.) Tj ET";
+export function sample(receipt = 0) {
+  const stream = receipt
+    ? "BT /F 20 Tf 50 730 Td (DEMO | Parking " +
+      Number(receipt) +
+      ") Tj 0 -48 Td /F 14 Tf (45,50 EUR | Testni racun bez pravne vaznosti.) Tj ET"
+    : "BT /F 20 Tf 50 730 Td (AD Proming | DEMO) Tj 0 -48 Td /F 14 Tf (Testni prilog bez pravne vaznosti.) Tj ET";
   const parts = [
     "/Type /Catalog /Pages 2 0 R",
     "/Type /Pages /Kids [3 0 R] /Count 1",

@@ -1,4 +1,5 @@
-﻿import { createHash } from "node:crypto";
+import { sample } from "./sample.mjs";
+import { createHash } from "node:crypto";
 import { today } from "./invoices.mjs";
 const cents = (v) => Math.round(Number(v || 0) * 100);
 export function balances(rows) {
@@ -117,23 +118,10 @@ export async function payDemo(db) {
             Datum: today(),
             Projekt: "",
           };
-      const buf = pay
-        ? null
-        : await (
-            await import("sharp")
-          )
-            .default(
-              Buffer.from(
-                '<svg width="400" height="140"><rect width="400" height="140" fill="white"/><text x="20" y="65" font-size="18">DEMO ' +
-                  (i + 1) +
-                  " / Parking / 45,50 EUR</text></svg>",
-              ),
-            )
-            .png()
-            .toBuffer();
+      const buf = pay ? null : sample(i + 1);
       const [r] = await q(
         "insert into records(kind,d,employee,seeded,attachment,ext) values($1,$2,$3,true,$4,$5) returning id",
-        [kind, d, w.id, buf, pay ? null : "png"],
+        [kind, d, w.id, buf, pay ? null : "pdf"],
       );
       await indexPay(q, r.id, kind, d, buf);
     }
