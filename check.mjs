@@ -1,4 +1,5 @@
-﻿import { chromium } from "playwright-core";
+import sharp from "sharp";
+import { chromium } from "playwright-core";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const b = await chromium.launch({ channel: "msedge" });
@@ -124,10 +125,11 @@ try {
       const file = {
         name: "test.png",
         mimeType: "image/png",
-        buffer: Buffer.from(
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
-          "base64",
-        ),
+        buffer: await sharp({
+          create: { width: 8, height: 8, channels: 3, background: "#1e5185" },
+        })
+          .png()
+          .toBuffer(),
       };
       assert.equal(
         (

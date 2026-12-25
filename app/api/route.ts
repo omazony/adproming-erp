@@ -570,6 +570,17 @@ export async function POST(req: NextRequest) {
               buf.toString("hex", 0, 8).startsWith(sig[ext]),
             "Dozvoljen je PDF, JPG ili PNG do 5 MB.",
           );
+          if (ext === "pdf")
+            check(buf.subarray(-2048).includes("%%EOF"), "Neispravan PDF.");
+          else {
+            const image = sharp(buf, { limitInputPixels: 25000000 });
+            const meta = await image.metadata();
+            check(
+              meta.format === (ext === "png" ? "png" : "jpeg"),
+              "Neispravna slika.",
+            );
+            await image.resize(8, 8).toBuffer();
+          }
           await q("update records set attachment=$1,ext=$2 where id=$3", [
             buf,
             ext,

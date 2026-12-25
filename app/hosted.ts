@@ -1,3 +1,4 @@
+import { migrateDocs } from "../documents-demo.mjs";
 import { assetTable, migrateAssets } from "../assets.mjs";
 import { inventoryDemo } from "../inventory-demo.mjs";
 import { employeeDemo } from "../employee-demo.mjs";
@@ -115,6 +116,7 @@ async function initialize() {
     await employeeDemo(db);
     await inventoryDemo(db);
     await migrateAssets(db);
+    await migrateDocs(db);
     await c.commit();
   } catch (e) {
     await c.rollback();

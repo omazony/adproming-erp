@@ -1,3 +1,4 @@
+import { migrateDocs } from "./documents-demo.mjs";
 import { assetTable, migrateAssets } from "./assets.mjs";
 import pg from "pg";
 import fs from "node:fs";
@@ -66,7 +67,7 @@ if (["seed", "clear-demo"].includes(action)) {
   await db.query("lock table records in exclusive mode");
   await db.query("create table if not exists demo_version(id int primary key)");
   if (action === "clear-demo")
-    await db.query("delete from demo_version where id in (2,3,4)");
+    await db.query("delete from demo_version where id in (2,3,4,5)");
   if (action === "clear-demo") {
     await db.query(
       "delete from asset_keys where item in (select id from records where seeded and kind='Inventar')",
@@ -80,6 +81,7 @@ if (["seed", "clear-demo"].includes(action)) {
   if (action === "seed")
     await (await import("./inventory-demo.mjs")).inventoryDemo(db);
   if (action === "seed") await migrateAssets(db);
+  if (action === "seed") await migrateDocs(db);
   await db.query("insert into audit(actor,event) values($1,$2)", [
     "setup",
     action,

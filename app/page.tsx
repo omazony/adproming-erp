@@ -1,4 +1,5 @@
 ﻿"use client";
+import { expiry, matches, DocumentFilters } from "./documents";
 import { Inventory, tabs, deadlines } from "./inventory";
 import { PrintReport } from "./print";
 import { Charts, Menu, Icon } from "./charts";
@@ -24,6 +25,7 @@ const brand = (
   </h2>
 );
 export default function Page() {
+  const [docFilters, setDocs] = useState<Record<string, string>>({});
   const [tab, setTab] = useState("Vozila");
   const [printing, printId] = useState<number | null>(null);
   const [person, selectPerson] = useState(0);
@@ -38,6 +40,7 @@ export default function Page() {
     [status, filter] = useState("");
   function nav(m: string) {
     changePassword(false);
+    setDocs({});
     selectPerson(0);
     toggle(false);
     go(m);
@@ -151,6 +154,7 @@ export default function Page() {
     s.labels.find((l) => l.d.Modul === mod && l.d["Izvorni status"] === key)?.d
       .Prikaz || key;
   const show = (r: Row, n: string) => {
+    if (n === "Važenje") return expiry(r.d.Ističe);
     if (r.kind === "Zaposleni" && n === "Projekt" && !r.d.Projekt)
       return "Nije raspoređen";
     if (r.kind === "Inventar" && n === "Radnik" && (r.d.Povrat || !r.d.Radnik))
@@ -255,8 +259,10 @@ export default function Page() {
               (!limited ||
                 !["Vrijednost EUR", "Plan EUR", "Naručilac"].includes(n)),
           );
+  if (k === "Dokumenti") cols.splice(2, 0, "Važenje");
   const list = records.filter(
     (r) =>
+      (k !== "Dokumenti" || matches(r, docFilters)) &&
       (!status || status === r.d.Status) &&
       cols.some((n) => show(r, n).toLowerCase().includes(query.toLowerCase())),
   );
@@ -320,6 +326,7 @@ export default function Page() {
         </b>
         <br />
         {show(r, "Radnik") || show(r, "Projekt")} · {r.kind}
+        {r.kind === "Dokumenti" && " · " + expiry(r.d.Ističe)}
       </span>
       <em className={due(r) < today ? "late" : ""}>{due(r)}</em>
     </button>
@@ -518,6 +525,18 @@ export default function Page() {
         ) : (
           <>
             <article>
+              {k === "Dokumenti" && (
+                <DocumentFilters
+                  docs={records}
+                  show={show}
+                  f={docFilters}
+                  set={(f) => {
+                    setDocs(f);
+                    search("");
+                    filter("");
+                  }}
+                />
+              )}
               {k === "Inventar" && (
                 <div className="tabs">
                   {tabs.map((t) => (
@@ -695,7 +714,19 @@ export default function Page() {
                                 : n
                             }
                           >
-                            {k === "Inventar" && n === "Predmet" ? (
+                            {k === "Dokumenti" &&
+                            n === "Radnik" &&
+                            r.d.Radnik ? (
+                              <button
+                                className="soft"
+                                onClick={() => {
+                                  nav("Zaposleni");
+                                  selectPerson(+r.d.Radnik);
+                                }}
+                              >
+                                {show(r, n)}
+                              </button>
+                            ) : k === "Inventar" && n === "Predmet" ? (
                               <button
                                 className="person"
                                 onClick={() => {

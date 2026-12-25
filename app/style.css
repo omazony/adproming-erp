@@ -999,3 +999,26 @@ body:has(.printing) {
 .vehicle .identity {
   flex-wrap: wrap;
 }
+
+.docTabs button {
+  flex: 1 1 136px;
+  line-height: 1.25;
+}
+.docFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.docFilters label {
+  min-width: 0;
+}
+.docFilters input,
+.docFilters select {
+  max-width: 100%;
+  min-width: 0;
+}
+.docTabs button {
+  overflow-wrap: anywhere;
+}

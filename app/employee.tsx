@@ -1,4 +1,5 @@
-﻿import { useState, useEffect } from "react";
+import { expiry } from "./documents";
+import { useState, useEffect } from "react";
 import type { Row } from "./schema";
 export function Avatar({ row }: { row: Row }) {
   const [src, set] = useState("");
@@ -211,7 +212,8 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
               <br />
               {r.d.Tip} · {show(r, "Status")}
               <br />
-              Ističe {r.d.Ističe || "—"}
+              Ističe {r.d.Ističe || "—"} · {expiry(r.d.Ističe)} ·{" "}
+              {r.d["Država izdavanja"]}
             </span>
             {r.ext && <button onClick={() => file(r)}>Preuzmi {r.ext}</button>}
           </div>
