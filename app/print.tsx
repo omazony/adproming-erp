@@ -1,3 +1,4 @@
+import { StatusBadge } from "./badge";
 import { invoice } from "../invoices.mjs";
 import { TaskStats } from "./tasks";
 import { eur } from "./currency";
@@ -62,7 +63,7 @@ export function PrintReport({
       : "Svi projekti";
   const canFinance = !worker && !limited && finance;
   const allowedHours = !limited;
-  const table = (headers: string[], lines: string[][]) => (
+  const table = (headers: string[], lines: React.ReactNode[][]) => (
     <table>
       <thead>
         <tr>
@@ -224,7 +225,7 @@ export function PrintReport({
           ],
           items.map((r) => [
             name(r),
-            show(r, "Status"),
+            <StatusBadge status={r.d.Status} text={show(r, "Status")} />,
             ...(worker
               ? [show(r, "Projekt")]
               : [
@@ -268,8 +269,8 @@ export function PrintReport({
                       )
                       .map((x) => (
                         <p key={x.id}>
-                          {x.d.Mjesec} · {x.d.Isplata} · Dogovoreno{" "}
-                          {eur(x.d["Dogovoreno EUR"])} · Refundacije{" "}
+                          {x.d.Mjesec} · <StatusBadge status={x.d.Isplata} /> ·
+                          Dogovoreno {eur(x.d["Dogovoreno EUR"])} · Refundacije{" "}
                           {eur(x.d["Refundacije EUR"])} · Isplaćeno{" "}
                           {eur(x.d["Isplaćeno EUR"])} · Ostatak{" "}
                           {eur(x.d["Ostatak EUR"])}
@@ -286,7 +287,10 @@ export function PrintReport({
                             x.d.Naziv,
                             x.d.Tip,
                             x.d.Ističe,
-                            show(x, "Status"),
+                            <StatusBadge
+                              status={x.d.Status}
+                              text={show(x, "Status")}
+                            />,
                           ]),
                       )}
                     </>
@@ -326,7 +330,10 @@ export function PrintReport({
                       show(x, worker ? "Projekt" : "Radnik"),
                       x.d.Vrsta,
                       x.d.Sati,
-                      show(x, "Status"),
+                      <StatusBadge
+                        status={x.d.Status}
+                        text={show(x, "Status")}
+                      />,
                     ]),
                   )}
                 </>

@@ -119,7 +119,7 @@ export function Charts({
   const groups = ["Odobreno", "Na čekanju", "Odbijeno"].map((key, i) => ({
     name: label("Radni sati", key),
     h: sum(hours.filter((r) => r.d.Status === key)),
-    color: ["#1e5185", "#91b9df", "#b21419"][i],
+    color: ["#18844d", "#e4ac1e", "#b21419"][i],
   }));
   const a = (100 * groups[0].h) / (total || 1),
     b = a + (100 * groups[1].h) / (total || 1);

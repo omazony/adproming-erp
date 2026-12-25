@@ -1,4 +1,4 @@
-import { AssetBadge } from "./badge";
+import { AssetBadge, StatusBadge } from "./badge";
 import { eur } from "./currency";
 import { Avatar } from "./employee";
 import { fields, Row } from "./schema";
@@ -89,7 +89,7 @@ export function Inventory({
       {linked.map((x) => (
         <p key={x.id}>
           Finansije · {x.d.Faktura} · {eur(x.d["Iznos EUR"])} ·{" "}
-          {show(x, "Status")}
+          <StatusBadge status={x.d.Status} text={show(x, "Status")} />
         </p>
       ))}
     </article>

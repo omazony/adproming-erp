@@ -1,4 +1,5 @@
-﻿type Entry = {
+import { StatusBadge } from "./badge";
+type Entry = {
   id: number;
   date: string;
   site: string;
@@ -95,7 +96,7 @@ export function Quick({
                   {r.name} · {r.hours} h
                 </b>
                 <p>
-                  {r.site} · {r.date} · {r.status}
+                  {r.site} · {r.date} · <StatusBadge status={r.status} />
                 </p>
                 <p>{r.note}</p>
                 {!i &&

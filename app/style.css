@@ -389,7 +389,17 @@ form,
 .stats button {
   overflow-wrap: anywhere;
 }
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
+  .shell {
+    display: block;
+  }
+  .bar [aria-controls="modules"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 44px;
+  }
   .bar {
     display: flex;
     align-items: center;
@@ -418,7 +428,7 @@ form,
   aside.expanded {
     display: block;
     position: fixed;
-    inset: 0 auto 0 0;
+    inset: 0 0 0 auto;
     height: 100dvh;
     z-index: 10;
     width: min(300px, 91vw);
@@ -1077,7 +1087,7 @@ body:has(.printing) {
 .alerts form {
   color: #10263d;
 }
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .desktopBell {
     display: none;
   }
@@ -1145,24 +1155,75 @@ body:has(.printing) {
 .stats button:last-child {
   border-color: #dbe5ee;
 }
-.assetBadge {
-  display: inline-block;
-  padding: 5px 11px;
-  font-weight: 650;
-  border-radius: 20px;
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 18px;
   font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  font-style: normal;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--tint);
 }
-.assetBadge.inUse {
-  color: #08522d;
-  background: #cef3dd;
+.statusBadge:before {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
-.assetBadge.free {
-  color: #4e3900;
-  background: #ffe687;
+.statusBadge[data-tone="green"] {
+  --ink: #08522d;
+  --tint: #cef3dd;
 }
-.assetBadge.offline {
-  color: #8e1015;
-  background: #ffdcde;
+.statusBadge[data-tone="yellow"] {
+  --ink: #4e3900;
+  --tint: #ffe687;
+}
+.statusBadge[data-tone="red"] {
+  --ink: #8e1015;
+  --tint: #ffdcde;
+}
+.statusBadge[data-tone="orange"] {
+  --ink: #863600;
+  --tint: #ffe2cb;
+}
+.statusBadge[data-tone="blue"] {
+  --ink: #144777;
+  --tint: #dcecff;
+}
+.statusBadge[data-tone="violet"] {
+  --ink: #582895;
+  --tint: #ede2ff;
+}
+.statusBadge[data-tone="teal"] {
+  --ink: #03595c;
+  --tint: #c8f4f0;
+}
+.statusBadge[data-tone="gray"] {
+  --ink: #3d4d62;
+  --tint: #e7ecf1;
+}
+@media print {
+  .statusBadge {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    font-size: inherit;
+    padding: 1px 4px;
+    gap: 3px;
+  }
+  .statusBadge:before {
+    display: none;
+  }
 }
 .taskStats {
   margin: 16px 0;

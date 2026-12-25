@@ -1,4 +1,5 @@
-﻿import type { Row } from "./schema";
+import { StatusBadge } from "./badge";
+import type { Row } from "./schema";
 export function stamp(v: string) {
   return v
     ? new Date(v).toLocaleString("bs-BA", {
@@ -53,7 +54,8 @@ export function TaskStats({
       {!name &&
         chosen.map((r) => (
           <p key={r.id}>
-            <b>{r.d.Zadatak}</b> · {r.d.Status} · Rok {r.d.Rok}
+            <b>{r.d.Zadatak}</b> · <StatusBadge status={r.d.Status} /> · Rok{" "}
+            {r.d.Rok}
             <br />
             Dodjela {stamp(r.d._assigned)} · Proteklo {duration(r)}
             {r.d.Status === "Završeno" &&

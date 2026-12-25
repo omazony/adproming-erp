@@ -1,4 +1,46 @@
-﻿import type { Row } from "./schema";
+import { useState } from "react";
+import type { Row } from "./schema";
+
+const countryField = "Država izdavanja";
+function countries(docs: Row[]) {
+  return Array.from(
+    new Set([
+      "Austrija",
+      "Bosna i Hercegovina",
+      "Njemačka",
+      "Slovenija",
+      ...docs.map((r) => r.d[countryField]).filter(Boolean),
+    ]),
+  ).sort((a, b) => a.localeCompare(b, "bs"));
+}
+export function CountryField({ docs, value }: { docs: Row[]; value: string }) {
+  const [country, choose] = useState(value || "");
+  const custom = country === "__other_country";
+  return (
+    <div>
+      <label>
+        {countryField}
+        <select
+          name={custom ? undefined : countryField}
+          value={country}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">Odaberi državu</option>
+          {countries(docs).map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+          <option value="__other_country">Druga država…</option>
+        </select>
+      </label>
+      {custom && (
+        <label>
+          Naziv države
+          <input name={countryField} required maxLength={500} />
+        </label>
+      )}
+    </div>
+  );
+}
 export const groups: Record<string, string[]> = {
   Dozvole: ["Radna dozvola", "Boravišna dozvola", "Enotna dozvola (Slovenija)"],
   Vize: ["Radna viza", "Viza"],
@@ -76,26 +118,28 @@ export function DocumentFilters({
               onChange={(e) => set({ ...f, [n]: e.target.value })}
             >
               <option value="">Sve</option>
-              {n === "rok"
-                ? [
-                    "Važeći",
-                    "Ističe do 30 dana",
-                    "Ističe za 31–60 dana",
-                    "Ističe za 61–90 dana",
-                    "Istekao",
-                    "Bez datuma",
-                  ].map((x) => <option key={x}>{x}</option>)
-                : [
-                    ...new Map(
-                      docs
-                        .filter((r) => r.d[n])
-                        .map((r) => [r.d[n], show(r, n)]),
-                    ),
-                  ].map(([value, name]) => (
-                    <option key={value} value={value}>
-                      {name}
-                    </option>
-                  ))}
+              {n === countryField
+                ? countries(docs).map((c) => <option key={c}>{c}</option>)
+                : n === "rok"
+                  ? [
+                      "Važeći",
+                      "Ističe do 30 dana",
+                      "Ističe za 31–60 dana",
+                      "Ističe za 61–90 dana",
+                      "Istekao",
+                      "Bez datuma",
+                    ].map((x) => <option key={x}>{x}</option>)
+                  : [
+                      ...new Map(
+                        docs
+                          .filter((r) => r.d[n])
+                          .map((r) => [r.d[n], show(r, n)]),
+                      ),
+                    ].map(([value, name]) => (
+                      <option key={value} value={value}>
+                        {name}
+                      </option>
+                    ))}
             </select>
           </label>
         ))}

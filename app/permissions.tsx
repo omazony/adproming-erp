@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+import { StatusBadge } from "./badge";
+import { useState } from "react";
 import { Row, statusKeys } from "./schema";
 export type Rule = {
   uid: number;
@@ -93,7 +94,12 @@ export function Permissions({
           <div className="permitRow">
             <span>
               <b>{worker?.d["Ime i prezime"] || "Radnik nije povezan"}</b>
-              {worker && " · " + worker.d.Status}
+              {worker && (
+                <>
+                  {" "}
+                  · <StatusBadge status={worker.d.Status} />
+                </>
+              )}
             </span>
             <button
               className="soft"

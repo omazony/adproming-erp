@@ -1,13 +1,13 @@
 ﻿"use client";
-import { Plus } from "lucide-react";
+import { Plus, Menu as MenuIcon } from "lucide-react";
 import { ProjectMap, CityPicker } from "./map";
 import { invoice } from "../invoices.mjs";
 import { TaskStats, duration, stamp } from "./tasks";
-import { AssetBadge } from "./badge";
+import { StatusBadge } from "./badge";
 import { eur } from "./currency";
 import { Notifications, Notice } from "./bell";
 import { Fund, Days } from "./leave-ui";
-import { expiry, matches, DocumentFilters } from "./documents";
+import { expiry, matches, DocumentFilters, CountryField } from "./documents";
 import { Inventory, tabs, deadlines } from "./inventory";
 import { PrintReport } from "./print";
 import { Charts, Menu, Icon } from "./charts";
@@ -437,8 +437,14 @@ export default function Page() {
             : r.d.Faktura || first(r)}
         </b>
         <br />
-        {show(r, "Radnik") || show(r, "Projekt")} · {r.kind}
-        {r.kind === "Dokumenti" && " · " + expiry(r.d.Ističe)}
+        {show(r, "Radnik") || show(r, "Projekt")} · {r.kind}{" "}
+        {r.kind === "Dokumenti" ? (
+          <StatusBadge status={expiry(r.d.Ističe)} />
+        ) : (
+          r.d.Status && (
+            <StatusBadge status={r.d.Status} text={show(r, "Status")} />
+          )
+        )}
       </span>
       <em className={due(r) < today ? "late" : ""}>{due(r)}</em>
     </button>
@@ -446,20 +452,20 @@ export default function Page() {
   return (
     <div className="shell">
       <div className="bar">
-        <button
-          aria-expanded={drawer}
-          aria-controls="modules"
-          onClick={() => toggle(true)}
-        >
-          ☰ Meni
-        </button>
+        {bell}
         <img
           className="brand outlineLogo"
           src="/outline.png"
           alt="AD Proming"
         />
         <small>DEMO</small>
-        {bell}
+        <button
+          aria-expanded={drawer}
+          aria-controls="modules"
+          onClick={() => toggle(true)}
+        >
+          <MenuIcon size={20} aria-hidden="true" /> Meni
+        </button>
       </div>
       {drawer && (
         <button
@@ -667,14 +673,19 @@ export default function Page() {
                     {r.d.Mjesto} · {r.d.Država}
                   </span>
                   <em>
-                    {limited
-                      ? show(r, "Status")
-                      : fmt(
-                          sum(
-                            hours.filter((x) => x.d.Projekt === String(r.id)),
-                            "Sati",
-                          ),
-                        ) + " h"}
+                    {limited ? (
+                      <StatusBadge
+                        status={r.d.Status}
+                        text={show(r, "Status")}
+                      />
+                    ) : (
+                      fmt(
+                        sum(
+                          hours.filter((x) => x.d.Projekt === String(r.id)),
+                          "Sati",
+                        ),
+                      ) + " h"
+                    )}
                   </em>
                 </button>
               ))}
@@ -884,7 +895,7 @@ export default function Page() {
                 <div className="board">
                   {["Otvoreno", "U toku", "Završeno"].map((st) => (
                     <section key={st}>
-                      <b>{label(k, st)}</b>
+                      <StatusBadge status={st} text={label(k, st)} />
                       {list
                         .filter((r) => r.d.Status === st)
                         .map((r) => (
@@ -932,7 +943,11 @@ export default function Page() {
                         .map((r) => (
                           <p key={r.id}>
                             {show(r, "Radnik")} · {r.d.Vrsta} (
-                            {show(r, "Status")})
+                            <StatusBadge
+                              status={r.d.Status}
+                              text={show(r, "Status")}
+                            />
+                            )
                           </p>
                         ))}
                     </section>
@@ -1050,15 +1065,20 @@ export default function Page() {
                                 <Avatar row={r} />
                                 {first(r)}
                               </button>
-                            ) : n === "Status" ? (
-                              k === "Inventar" ? (
-                                <AssetBadge
-                                  status={r.d.Status}
-                                  text={show(r, n)}
-                                />
-                              ) : (
-                                <em>{show(r, n)}</em>
-                              )
+                            ) : [
+                                "Status",
+                                "Plaćanje",
+                                "Važenje",
+                                "Isplata",
+                                "Izvorni status",
+                              ].includes(n) ? (
+                              <StatusBadge
+                                asset={k === "Inventar"}
+                                status={
+                                  n === "Status" ? r.d.Status : show(r, n)
+                                }
+                                text={show(r, n)}
+                              />
                             ) : n.endsWith("EUR") ? (
                               eur(show(r, n))
                             ) : (
@@ -1208,6 +1228,14 @@ export default function Page() {
                       </label>
                     );
                   }
+                  if (k === "Dokumenti" && name === "Država izdavanja")
+                    return (
+                      <CountryField
+                        key={name}
+                        docs={records}
+                        value={edit.d[name]}
+                      />
+                    );
                   const props = {
                     name,
                     required:

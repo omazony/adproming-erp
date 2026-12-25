@@ -1,6 +1,6 @@
 import { eur as euro } from "./currency";
 import { TaskStats } from "./tasks";
-import { AssetBadge } from "./badge";
+import { AssetBadge, StatusBadge } from "./badge";
 import { eur } from "./currency";
 import { LeaveBalance } from "./leave-ui";
 import { expiry } from "./documents";
@@ -81,7 +81,8 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
           <Avatar key={row.revision} row={row} />
           <div>
             <h2>{row.d["Ime i prezime"]}</h2>
-            {row.d.Pozicija} · {show(row, "Status")}
+            {row.d.Pozicija} ·{" "}
+            <StatusBadge status={row.d.Status} text={show(row, "Status")} />
           </div>
         </div>
         <h3>Trenutno gradilište</h3>
@@ -115,11 +116,13 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
                 {euro(r.d["Refundacije EUR"])} · Ukupno{" "}
                 {euro(r.d["Ukupno EUR"])} · Isplaćeno{" "}
                 {euro(r.d["Isplaćeno EUR"])} {r.d["Datum isplate"]} · Ostatak{" "}
-                {euro(r.d["Ostatak EUR"])} · {r.d.Isplata}
+                {euro(r.d["Ostatak EUR"])} ·{" "}
+                <StatusBadge status={r.d.Isplata} />
               </p>
             ) : (
               <p>
-                {r.d.Opis} · {euro(r.d["Iznos EUR"])} · {r.d.Status}{" "}
+                {r.d.Opis} · {euro(r.d["Iznos EUR"])} ·{" "}
+                <StatusBadge status={r.d.Status} text={show(r, "Status")} />{" "}
                 <button onClick={() => file(r)}>Račun</button>
               </p>
             )}
@@ -169,7 +172,7 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
             {filtered.map((r) => (
               <p key={r.id}>
                 {r.d.Datum} · {show(r, "Projekt")} · {r.d.Sati} h ·{" "}
-                {show(r, "Status")}
+                <StatusBadge status={r.d.Status} text={show(r, "Status")} />
               </p>
             ))}
           </>
@@ -248,9 +251,11 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
             <span>
               <b>{r.d.Naziv}</b>
               <br />
-              {r.d.Tip} · {show(r, "Status")}
+              {r.d.Tip} ·{" "}
+              <StatusBadge status={r.d.Status} text={show(r, "Status")} />
               <br />
-              Ističe {r.d.Ističe || "—"} · {expiry(r.d.Ističe)} ·{" "}
+              Ističe {r.d.Ističe || "—"} ·{" "}
+              <StatusBadge status={expiry(r.d.Ističe)} /> ·{" "}
               {r.d["Država izdavanja"]}
             </span>
             {r.ext && <button onClick={() => file(r)}>Preuzmi {r.ext}</button>}

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, useRef } from "react";
+import { StatusBadge } from "./badge";
+import { useEffect, useState, useRef } from "react";
 import type { Row } from "./schema";
 import type { Map as LeafMap, LatLngTuple } from "leaflet";
 import { feature } from "topojson-client";
@@ -369,7 +370,8 @@ export function ProjectMap({
             <span>
               <b>{r.d.Naziv}</b>
               <br />
-              {r.d.Mjesto} · {show(r, "Status")}
+              {r.d.Mjesto} ·{" "}
+              <StatusBadge status={r.d.Status} text={show(r, "Status")} />
               {!r.d.Širina && " · Bez koordinata"}
             </span>
             <em>Raspoređeni · {r.d._count}</em>
