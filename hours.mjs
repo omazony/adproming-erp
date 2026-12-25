@@ -1,6 +1,8 @@
-﻿import { today } from "./invoices.mjs";
+import { scope, permits } from "./access.mjs";
+import { today } from "./invoices.mjs";
 export async function desk(q, u) {
   if (u.role === "Pregled") return null;
+  const access = await scope(q, u);
   const [link] = await q("select worker from account_worker where uid=$1", [
     u.id,
   ]);
@@ -30,7 +32,13 @@ export async function desk(q, u) {
     if (worker === d.Radnik) own.push(item);
     else if (
       d.Status === "Na čekanju" &&
-      (u.role === "Admin" || (worker && s?.Odgovorni === worker))
+      (u.role === "Admin" ||
+        (worker &&
+          (s?.Odgovorni === worker ||
+            (permits(access.grants, "hours", d.Projekt, d.Radnik) &&
+              access.people.some(
+                (p) => String(p.id) === d.Radnik && p.d.Projekt === d.Projekt,
+              )))))
     )
       queue.push(item);
   }

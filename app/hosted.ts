@@ -1,3 +1,4 @@
+import { accessTable } from "../access.mjs";
 import { goalsTable, seedGoals } from "../goals.mjs";
 import { payDemo } from "../pay.mjs";
 import { mapDemo } from "../map-demo.mjs";
@@ -24,6 +25,7 @@ const tables = [
   assetTable,
   ...noticeTables,
   goalsTable,
+  accessTable,
 ];
 function adapter(c: PoolConnection) {
   return {

@@ -1,4 +1,5 @@
 ﻿"use client";
+import { Plus } from "lucide-react";
 import { ProjectMap, CityPicker } from "./map";
 import { invoice } from "../invoices.mjs";
 import { TaskStats, duration, stamp } from "./tasks";
@@ -15,7 +16,10 @@ import { Fragment, useEffect, useState } from "react";
 import { statusKeys, fields, visible, links, Row } from "./schema";
 import { Quick, Desk } from "./quick";
 import { Goal, Annual } from "./annual";
+import { Rule, Member, Permissions, Work } from "./permissions";
 type State = {
+  grants: Rule[];
+  team: Member[];
   goals: Goal[];
   quick: Desk | null;
   messages: Notice[];
@@ -39,6 +43,7 @@ export default function Page() {
   const [docFilters, setDocs] = useState<Record<string, string>>({});
   const [tab, setTab] = useState("Vozila");
   const [target, choose] = useState(0);
+  const [accountId, chooseAccount] = useState("");
   const [quick, setQuick] = useState(false);
   const [printing, printId] = useState<number | null>(null);
   const [person, selectPerson] = useState(0);
@@ -93,7 +98,7 @@ export default function Page() {
           msg((await res.json()).message);
         return;
       }
-      if (action === "goals") data.set("saved", "1");
+      if (action === "goals" || action === "assignTask") data.set("saved", "1");
       if (action === "file") {
         download(await res.blob(), "AD-" + r!.id + "." + r!.ext);
         return;
@@ -487,7 +492,7 @@ export default function Page() {
                 setQuick(true);
               }}
             >
-              +
+              <Plus size={26} strokeWidth={2.6} aria-hidden="true" />
             </button>
             {quick && (
               <Quick
@@ -583,6 +588,19 @@ export default function Page() {
           </div>
         </header>
         {err && !edit && <p role="alert">{err}</p>}
+        {limited && [home, "Projekti", "Zadaci"].includes(k) && (
+          <Work
+            rows={rows}
+            grants={s.grants}
+            team={s.team}
+            send={send}
+            busy={busy}
+            hours={() => {
+              choose(0);
+              setQuick(true);
+            }}
+          />
+        )}
         {!limited && k === home && (
           <Annual
             rows={finance}
@@ -687,6 +705,18 @@ export default function Page() {
         ) : (
           <>
             <article>
+              {admin && k === "Postavke" && (
+                <Permissions
+                  self={u.id}
+                  rows={rows}
+                  uid={accountId}
+                  choose={chooseAccount}
+                  grants={s.grants}
+                  send={send}
+                  busy={busy}
+                  edit={open}
+                />
+              )}
               {k === "Projekti" && (
                 <ProjectMap sites={list} show={show} open={printId} />
               )}
@@ -1078,6 +1108,14 @@ export default function Page() {
               <h2>
                 {edit.id ? "Uredi" : "Novi zapis"} · {k}
               </h2>
+              {k === "Postavke" && (
+                <p>
+                  Standard omogućava pojedinačne dodjele. Promjena povezanog
+                  radnika, deaktiviranje ili prelazak na širu ulogu uklanja
+                  dodatna prava. Admin ima pun pristup, a Pregled čita i
+                  poslovne dokumente.
+                </p>
+              )}
               <div className="grid">
                 {fields(k).map(({ name, type, required }) => {
                   if (k === "Odsustva" && ["Od", "Do", "Vrsta"].includes(name))

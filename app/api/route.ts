@@ -1,3 +1,4 @@
+import { scope, restrict, delegate } from "../../access.mjs";
 import { saveGoals } from "../../goals.mjs";
 import { desk, hoursAction } from "../../hours.mjs";
 import { balances, indexPay, validatePay } from "../../pay.mjs";
@@ -118,6 +119,16 @@ export async function POST(req: NextRequest) {
       admin = u.role === "Admin",
       id = Number(get("id")),
       k = get("kind");
+    if (
+      ["grant", "revoke", "siteStatus", "taskStatus", "assignTask"].includes(
+        action,
+      )
+    ) {
+      if (["grant", "revoke"].includes(action) ? !admin : u.role !== "Standard")
+        return error("Nemate ovlaštenje.", 403);
+      await delegate(q, u, action, get, check, statusKeys);
+      return NextResponse.json({});
+    }
     if (action === "goals") {
       if (!admin) return error("Samo administrator uređuje ciljeve.", 403);
       await saveGoals(q, check, get, u.login);
@@ -165,9 +176,9 @@ export async function POST(req: NextRequest) {
         "select id,kind,d,ext,revision from records where kind=any($1) order by id desc",
         [allowed],
       );
-      const worker = (
-        await q("select worker from account_worker where uid=$1", [u.id])
-      )[0]?.worker;
+      const access = await scope(q, u);
+      const worker = access.me?.id;
+      if (u.role === "Standard") restrict(rows, access);
       const staff =
         u.role === "Standard"
           ? await q("select d from records where kind='Zaposleni'")
@@ -289,6 +300,8 @@ export async function POST(req: NextRequest) {
         u,
         rows,
         quick,
+        grants: access.grants,
+        team: access.team,
         messages: messages.map((m) => ({ ...m, seen: seen.has(m.key) })),
         audit: admin
           ? await q("select * from audit order by id desc limit 60")
@@ -493,6 +506,19 @@ export async function POST(req: NextRequest) {
               args,
             )
           )[0].id;
+        const [was] = await q(
+          "select worker from account_worker where uid=$1",
+          [result],
+        );
+        if (
+          !d.Radnik ||
+          String(was?.worker) !== d.Radnik ||
+          d.Uloga !== "Standard" ||
+          d.Status !== "Aktivan"
+        ) {
+          await q("delete from delegations where uid=$1", [result]);
+          if (was) details += " · Ukinuta dodatna prava";
+        }
         await q("delete from account_worker where uid=$1", [result]);
         if (d.Radnik)
           await q("insert into account_worker(uid,worker) values($1,$2)", [
@@ -670,6 +696,16 @@ export async function POST(req: NextRequest) {
               );
             d._log = JSON.stringify(log);
           }
+        }
+        if (k === "Zaposleni" && id) {
+          const [before] = await q("select d from records where id=$1", [id]);
+          if (before.d.Projekt !== d.Projekt || d.Status !== "Aktivan")
+            await q("delete from delegations where person=$1", [id]);
+          if (d.Status !== "Aktivan")
+            await q(
+              "delete from delegations where uid in (select uid from account_worker where worker=$1)",
+              [id],
+            );
         }
         if (k === "Zaposleni" && id) {
           const [old] = await q("select d from records where id=$1", [id]);

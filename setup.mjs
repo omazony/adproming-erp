@@ -1,3 +1,4 @@
+import { accessTable } from "./access.mjs";
 import { goalsTable, seedGoals } from "./goals.mjs";
 import { payDemo } from "./pay.mjs";
 import { mapDemo } from "./map-demo.mjs";
@@ -60,10 +61,10 @@ for (const [name, role] of Object.entries({
     role,
   ]);
 }
-for (const sql of [...noticeTables, goalsTable])
+for (const sql of [...noticeTables, goalsTable, accessTable])
   await db.query("create table if not exists " + sql);
 await db.query(
-  "grant select,insert,update,delete on account_worker,notice_read,pay_keys,annual_goals to adweb",
+  "grant select,insert,update,delete on account_worker,notice_read,pay_keys,annual_goals,delegations to adweb",
 );
 const action = process.argv[2];
 if (action === "backup") {

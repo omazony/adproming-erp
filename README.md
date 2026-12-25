@@ -101,3 +101,10 @@ U projektu unesite mjesto, izaberite **Pronađi grad na karti** i provjerite dr�
 Podloga koristi lokalne podatke. `public/regional-v1.json` sadrži pojednostavljene geometrije iz [Natural Earth](https://www.naturalearthdata.com/) (javno dobro, 1:10m, glavne ceste, vode i granice u evropskoj regiji) i izdvojen popis gradova [GeoNames cities5000](https://download.geonames.org/export/dump/) prema [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Zadržani su naziv, koordinate, populacija i oznaka države. Izvan Evrope podloga je ograničena na kopno i veće gradove. Karta služi regionalnom pregledu. Nema ulične navigacije ni vanjskih poziva geokoderu.
 
 Provjera u pregledniku na lokalnom demu nakon migracije i pokretanja: `node annualqa.mjs` i `node mapqa.mjs`.
+
+## Postavke → Računi i ovlaštenja
+
+1. Odaberite račun. Koristite **Standard** za ograničen pristup. Preko **Uredi račun i vezu** povežite ga s aktivnim radnikom. Pregled je široka čitalačka uloga koja uključuje finansije i dokumente. Admin upravlja svim podacima.
+2. Odaberite projekt i pravo za pregled, promjenu statusa projekta, odobravanje sati ili dodjelu zadataka i promjenu statusa zadataka. Za sate i zadatke odaberite konkretnu osobu ili cijeli tim uključujući buduće aktivne radnike. Ponovite za druga prava. Za ukidanje koristite **Ukini**.
+3. Uloga Standard vidi projekte svojih zadataka i rasporeda, projekte koje vodi te izričito dodijeljene projekte. Odgovorni na projektu već odobrava sate drugih osoba za cijeli projekt. To ovlaštenje mijenja se na kartonu projekta. Dodatna prava su u odjeljku **Moja ovlaštenja**. Bez veze s aktivnim radnikom standardni račun nema pristup poslovnim evidencijama.
+4. Zaštita na serveru provjerava prava za svaku radnju, uključujući aktivni raspored člana tima. Deaktivacija računa ili promjena povezanog radnika briše dodatna prava. Pri promjeni projekta radnika uklanjaju se specifične dodjele za tu osobu. Administrativne promjene upisuju se u dnevnik.
