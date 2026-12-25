@@ -1259,7 +1259,8 @@ body:has(.printing) {
 aside .outlineLogo {
   margin: 14px auto 20px;
 }
-.plusHours {
+.plusHours,
+.reviewHours {
   display: grid;
   place-items: center;
   padding: 0;
@@ -1341,7 +1342,8 @@ aside .outlineLogo {
   font-size: 12px;
 }
 @media print {
-  .plusHours {
+  .plusHours,
+  .reviewHours {
     display: none;
   }
 }
@@ -1779,5 +1781,71 @@ aside .outlineLogo {
   }
   .permissions .grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.reviewHours {
+  right: 86px;
+  background: #154975;
+}
+.reviewHours b {
+  position: absolute;
+  right: -3px;
+  top: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 16px;
+  background: #b21419;
+  border: 2px solid white;
+  color: white;
+  font-size: 12px;
+}
+.hourHistory {
+  max-height: 310px;
+  overflow: auto;
+  grid-column: 1/-1;
+}
+.hourForm form {
+  max-width: 540px;
+}
+.hourForm section {
+  padding: 14px 0;
+  border-top: 1px solid #dce7ef;
+}
+.hourForm section p {
+  margin: 5px 0;
+}
+.hourForm section button {
+  margin-right: 8px;
+}
+.hourForm [role="status"] {
+  color: #08522d;
+  background: #e6f7ed;
+  border-radius: 10px;
+  padding: 10px;
+}
+.hourForm header {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hourForm h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.hourForm select {
+  width: 100%;
+  min-width: 0;
+}
+.hourForm .grid {
+  margin: 12px 0;
+}
+@media (max-width: 600px) {
+  .hourForm .grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 }

@@ -15,6 +15,33 @@ export async function desk(q, u) {
   const worker = who?.Status === "Aktivan" ? String(link.worker) : "";
   const site = worker && find("Projekti", who.Projekt);
   const project = site?.Status === "Aktivan" ? who.Projekt : "";
+
+  const sites = rows.filter(
+    (r) => r.kind === "Projekti" && r.d.Status === "Aktivan",
+  );
+  const lead = (s) => !!worker && s.d.Odgovorni === worker;
+  const canReview =
+    u.role === "Admin" ||
+    rows.some((r) => r.kind === "Projekti" && lead(r)) ||
+    access.grants.some((g) => g.cap === "hours");
+  const options = access.people
+    .map((p) => ({
+      id: String(p.id),
+      name: p.d["Ime i prezime"],
+      assigned: p.d.Projekt,
+      sites: sites
+        .filter(
+          (s) =>
+            u.role === "Admin" ||
+            (p.d.Projekt === String(s.id) &&
+              (String(p.id) === worker ||
+                lead(s) ||
+                permits(access.grants, "entry", s.id, p.id))),
+        )
+        .map((s) => ({ id: String(s.id), name: s.d.Naziv })),
+    }))
+    .filter((p) => p.sites.length)
+    .sort((a, b) => a.name.localeCompare(b.name, "bs"));
   const own = [],
     queue = [];
   for (const { id, d, kind } of rows) {
@@ -28,9 +55,19 @@ export async function desk(q, u) {
       site: s?.Naziv,
       name: find("Zaposleni", d.Radnik)?.["Ime i prezime"],
       note: d.Opis,
+      type: d.Vrsta,
     };
     if (worker === d.Radnik) own.push(item);
-    else if (
+    else if (d._submit === String(u.id)) {
+      if (
+        u.role === "Admin" ||
+        options.some(
+          (p) =>
+            p.id === d.Radnik && p.sites.some((site) => site.id === d.Projekt),
+        )
+      )
+        own.push(item);
+    } else if (
       d.Status === "Na čekanju" &&
       (u.role === "Admin" ||
         (worker &&
@@ -42,7 +79,16 @@ export async function desk(q, u) {
     )
       queue.push(item);
   }
-  return { worker, project, label: site?.Naziv, own, queue, today: today() };
+  return {
+    options,
+    canReview,
+    worker,
+    project,
+    label: site?.Naziv,
+    own,
+    queue,
+    today: today(),
+  };
 }
 export async function hoursAction(q, u, check, get, action, id) {
   await q("begin");
@@ -51,16 +97,20 @@ export async function hoursAction(q, u, check, get, action, id) {
   check(state, "Nedozvoljeno.");
   let event;
   if (action === "submitHours") {
-    const { worker, project } = state;
+    const worker = get("Radnik") || state.worker,
+      project = get("Projekt"),
+      Vrsta = get("Vrsta") || "Redovni";
+    check(
+      state.options.some(
+        (p) => p.id === worker && p.sites.some((s) => s.id === project),
+      ),
+      "Nemate pravo unosa za tog radnika i projekt.",
+    );
+    check(["Redovni", "Prekovremeni", "Noćni", "Vikend"].includes(Vrsta));
     const Datum = get("Datum"),
       Sati = get("Sati"),
       Opis = get("Opis");
-    check(
-      project &&
-        get("Projekt") === project &&
-        (!get("Radnik") || get("Radnik") === worker),
-      "Provjerite raspored.",
-    );
+
     check(
       /^20\d\d-\d\d-\d\d$/.test(Datum) &&
         Number.isFinite(Date.parse(Datum)) &&
@@ -72,9 +122,25 @@ export async function hoursAction(q, u, check, get, action, id) {
         Opis.length <= 500,
       "Provjerite datum, sate i opis.",
     );
+
+    const day = (
+      await q(
+        "select d from records where kind='Radni sati' and employee=$1 for update",
+        [worker],
+      )
+    )
+      .map((r) => r.d)
+      .filter((d) => d.Datum === Datum && d.Status !== "Odbijeno");
     check(
-      !state.own.some((r) => r.date === Datum && r.status !== "Odbijeno"),
-      "Sati su već predati za taj dan.",
+      !day.some((d) => d.Projekt === project && d.Vrsta === Vrsta),
+      "Za taj datum, projekt i vrstu sati prijava već postoji.",
+    );
+    check(
+      day.reduce(
+        (n, d) => n + Math.round(Number(d.Sati) * 100),
+        Math.round(+Sati * 100),
+      ) <= 2400,
+      "Ukupan broj sati radnika za dan prelazi 24.",
     );
     const d = {
       Datum,
@@ -82,7 +148,7 @@ export async function hoursAction(q, u, check, get, action, id) {
       Opis,
       Projekt: project,
       Radnik: worker,
-      Vrsta: "Redovni",
+      Vrsta,
       Status: "Na čekanju",
       _submit: String(u.id),
     };

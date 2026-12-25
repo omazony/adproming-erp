@@ -1,5 +1,5 @@
 ﻿"use client";
-import { Plus, Menu as MenuIcon } from "lucide-react";
+import { ClipboardCheck, Plus, Menu as MenuIcon } from "lucide-react";
 import { ProjectMap, CityPicker } from "./map";
 import { invoice } from "../invoices.mjs";
 import { TaskStats, duration, stamp } from "./tasks";
@@ -44,7 +44,7 @@ export default function Page() {
   const [tab, setTab] = useState("Vozila");
   const [target, choose] = useState(0);
   const [accountId, chooseAccount] = useState("");
-  const [quick, setQuick] = useState(false);
+  const [quick, setQuick] = useState<false | "entry" | "review">(false);
   const [printing, printId] = useState<number | null>(null);
   const [person, selectPerson] = useState(0);
   const [drawer, toggle] = useState(false);
@@ -98,7 +98,13 @@ export default function Page() {
           msg((await res.json()).message);
         return;
       }
-      if (action === "goals" || action === "assignTask") data.set("saved", "1");
+      if (
+        action === "submitHours" ||
+        action === "reviewHours" ||
+        action === "goals" ||
+        action === "assignTask"
+      )
+        data.set("saved", "1");
       if (action === "file") {
         download(await res.blob(), "AD-" + r!.id + "." + r!.ext);
         return;
@@ -189,7 +195,7 @@ export default function Page() {
         if (n.kind === "Prijave") {
           choose(n.id);
           msg("");
-          setQuick(true);
+          setQuick("review");
           return;
         }
         nav(n.kind);
@@ -491,17 +497,35 @@ export default function Page() {
           <>
             <button
               className="plusHours"
-              aria-label="Unos i odobrenje sati"
+              aria-label="Unos radnih sati"
+              title="Unos radnih sati"
               onClick={() => {
                 choose(0);
                 msg("");
-                setQuick(true);
+                setQuick("entry");
               }}
             >
               <Plus size={26} strokeWidth={2.6} aria-hidden="true" />
             </button>
+            {s.quick.canReview && (
+              <button
+                className="reviewHours"
+                title="Odobravanje sati"
+                aria-label={"Odobravanje sati · " + s.quick.queue.length}
+                onClick={() => {
+                  choose(0);
+                  msg("");
+                  setQuick("review");
+                }}
+              >
+                <ClipboardCheck size={25} aria-hidden="true" />
+                {s.quick.queue.length > 0 && <b>{s.quick.queue.length}</b>}
+              </button>
+            )}
             {quick && (
               <Quick
+                mode={quick}
+                key={quick}
                 desk={{
                   ...s.quick,
                   queue: [...s.quick.queue].sort(
@@ -603,7 +627,7 @@ export default function Page() {
             busy={busy}
             hours={() => {
               choose(0);
-              setQuick(true);
+              setQuick("review");
             }}
           />
         )}
@@ -655,6 +679,17 @@ export default function Page() {
           />
         ) : k === home ? (
           <div className="panels">
+            {!!s.quick?.own.length && (
+              <article className="hourHistory">
+                <h3>Moje prijave sati</h3>
+                {s.quick.own.map((r) => (
+                  <p key={r.id}>
+                    {r.date} · {r.name} · {r.site} · {r.type} · {r.hours} h{" "}
+                    <StatusBadge status={r.status} />
+                  </p>
+                ))}
+              </article>
+            )}
             {!limited && <Charts hours={hours} label={label} />}
             <article>
               <h3>Pregled gradilišta</h3>
@@ -977,17 +1012,19 @@ export default function Page() {
                         {admin && k !== report && (
                           <td>
                             {r.d._submit ? (
-                              <button
-                                className="soft"
-                                onClick={() => {
-                                  choose(r.id);
-                                  setQuick(true);
-                                }}
-                              >
-                                {r.d.Status === "Na čekanju"
-                                  ? "Pregledaj"
-                                  : "Prijave"}
-                              </button>
+                              s.quick?.queue.some((x) => x.id === r.id) ? (
+                                <button
+                                  className="soft"
+                                  onClick={() => {
+                                    choose(r.id);
+                                    setQuick("review");
+                                  }}
+                                >
+                                  {r.d.Status === "Na čekanju"
+                                    ? "Pregledaj"
+                                    : "Prijave"}
+                                </button>
+                              ) : null
                             ) : (
                               (k !== "Postavke" || r.id !== u.id) && (
                                 <button

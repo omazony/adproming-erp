@@ -3,6 +3,7 @@
 export const rights = {
   read: "Pregled projekta",
   site: "Promjena statusa projekta",
+  entry: "Unos sati za radnike",
   hours: "Odobravanje i odbijanje sati",
   tasks: "Dodjela zadataka i promjena statusa",
 };
@@ -105,7 +106,7 @@ export async function delegate(q, u, action, get, check, statusKeys) {
         Number.isSafeInteger(uid) &&
           Number.isSafeInteger(site) &&
           Object.hasOwn(rights, cap) &&
-          (["hours", "tasks"].includes(cap)
+          (["hours", "entry", "tasks"].includes(cap)
             ? get("person") === "all" ||
               (Number.isSafeInteger(person) && person > 0)
             : !get("person")),
@@ -130,7 +131,7 @@ export async function delegate(q, u, action, get, check, statusKeys) {
       );
       check(
         !person ||
-          (["tasks", "hours"].includes(cap) &&
+          (["tasks", "entry", "hours"].includes(cap) &&
             people.some(
               (p) => p.id === person && p.d.Projekt === String(site),
             ) &&

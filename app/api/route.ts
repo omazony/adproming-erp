@@ -729,7 +729,7 @@ export async function POST(req: NextRequest) {
                 d.Datum === old.Datum &&
                 d.Sati === old.Sati &&
                 d.Status === old.Status,
-              "Odluku donesite preko + Radni sati.",
+              "Odluku donesite preko ikone za odobravanje sati.",
             );
             for (const field of ["_submit", "_at", "_review"])
               if (old[field]) d[field] = old[field];

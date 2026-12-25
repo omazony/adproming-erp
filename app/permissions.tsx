@@ -18,6 +18,7 @@ type Props = {
 const names: Record<string, string> = {
   read: "Pregled projekta",
   site: "Promjena statusa projekta",
+  entry: "Unos sati za radnike",
   hours: "Odobravanje i odbijanje sati",
   tasks: "Dodjela zadataka i promjena statusa",
 };
@@ -48,7 +49,7 @@ export function Permissions({
   const user = accounts.find((a) => String(a.id) === uid),
     worker = workers.find((r) => String(r.id) === user?.d.Radnik);
   const rules = grants.filter((r) => String(r.uid) === uid);
-  const personal = cap === "tasks" || cap === "hours";
+  const personal = cap === "entry" || cap === "tasks" || cap === "hours";
   const team = workers.filter(
     (r) =>
       r.d.Status === "Aktivan" &&
@@ -203,7 +204,7 @@ export function Permissions({
                     <span>
                       <b>{p.d.Naziv}</b>
                       {p.d.Odgovorni === String(worker.id)
-                        ? "Odgovorni projekta · pregled i odobravanje sati drugih radnika"
+                        ? "Odgovorni projekta · unos i odobravanje sati tima"
                         : "Vlastiti raspored · pregled i unos sati"}
                     </span>
                     <small>Iz rasporeda ili projekta</small>
@@ -220,7 +221,7 @@ export function Permissions({
                         workers.find((r) => r.id === g.person)?.d[
                           "Ime i prezime"
                         ]
-                      : ["tasks", "hours"].includes(g.cap)
+                      : ["tasks", "entry", "hours"].includes(g.cap)
                         ? " · Cijeli tim"
                         : ""}
                   </span>
