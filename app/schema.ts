@@ -1,0 +1,55 @@
+﻿export type Row = {
+  id: number;
+  kind: string;
+  d: Record<string, string>;
+  revision: number;
+  ext?: string;
+};
+export const modules: Record<string, string> = {
+  Zaposleni:
+    "Ime i prezime*;Pozicija*;E-mail:email;Telefon;Projekt:@Projekti;Zaposlen od*:date;Status:Aktivan|Neaktivan;Napomena",
+  Projekti:
+    "Naziv*;Naručilac*:@Partneri;Mjesto*;Država*;Voditelj;Početak*:date;Završetak:date;Vrijednost EUR*:number;Plan EUR*:number;Status:Aktivan|U pripremi|Završen|Obustavljen;Opis",
+  Partneri:
+    "Naziv*;Tip:Naručilac|Dobavljač|Kooperant|Ostalo;Kontakt;Država;E-mail:email;Telefon;Status:Aktivan|Neaktivan;Napomena",
+  "Radni sati":
+    "Datum*:date;Radnik*:@Zaposleni;Projekt*:@Projekti;Sati*:number;Vrsta:Redovni|Prekovremeni|Noćni|Vikend;Status:Na čekanju|Odobreno|Odbijeno;Opis",
+  Finansije:
+    "Datum*:date;Projekt*:@Projekti;Tip:Prihod|Trošak;Iznos EUR*:number;Status:Plaćeno|Na čekanju|Dospjelo;Faktura;Opis",
+  Dokumenti:
+    "Naziv*;Tip:Ugovor|Radna dozvola|Certifikat|A1|ZKO3|Ostalo;Radnik:@Zaposleni;Firma;Izdano*:date;Ističe:date;Status:Važeći|U pripremi|Istekao;Opis",
+  Odsustva:
+    "Od*:date;Do*:date;Radnik*:@Zaposleni;Vrsta:Godišnji|Bolovanje|Slobodni dan|Putovanje;Status:Na čekanju|Odobreno|Odbijeno",
+  Zapošljavanje:
+    "Ime i prezime*;Kontakt*;Pozicija*;Izvor;Datum*:date;Status:Prijava|Razgovor|Ponuda|Primljen|Odbijen;Napomena",
+  Zadaci:
+    "Zadatak*;Radnik*:@Zaposleni;Projekt*:@Projekti;Rok*:date;Prioritet:Normalan|Visok|Nizak;Status:Otvoreno|U toku|Završeno;Opis",
+  Inventar:
+    "Predmet*;Oznaka*;Radnik*:@Zaposleni;Predaja*:date;Povrat:date;Napomena",
+  Postavke:
+    "Korisnik*;Uloga:Standard|Pregled|Admin;Status:Aktivan|Neaktivan;Lozinka:password",
+  Oznake: "Modul*;Izvorni status*;Prikaz*",
+};
+export function fields(k: string) {
+  return (modules[k] || "").split(";").map((x) => {
+    const [name, type = "text"] = x.split(":");
+    return {
+      name: name.replace("*", ""),
+      type,
+      required: name.includes("*") || type.includes("|"),
+    };
+  });
+}
+export const links: Record<string, string> = {
+  Radnik: "Zaposleni",
+  Projekt: "Projekti",
+  Naručilac: "Partneri",
+};
+export const visible = (role: string) =>
+  Object.keys(modules).filter(
+    (k) =>
+      role === "Admin" ||
+      (role === "Pregled"
+        ? !["Postavke", "Oznake"].includes(k)
+        : ["Projekti", "Zadaci"].includes(k)),
+  );

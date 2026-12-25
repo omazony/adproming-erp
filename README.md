@@ -1,1 +1,57 @@
-# adproming-erp
+# AD Proming ERP · lokalni DEMO
+
+Interna web aplikacija na bosanskom. Samo izmišljeni podaci. Nema objavljenog servisa. Ne unositi stvarne podatke ili ugovore.
+
+## Pokretanje na Windowsu
+
+Koristite Node.js 24, npm i instalirani PostgreSQL 17 u C:\Program Files\PostgreSQL\17\bin. Pokrenite iz korijena projekta pod običnim Windows računom. Na novom checkoutu prvo izvršite `npm.cmd ci --cache .local/npm`. Pokrenite `start-demo.cmd` i otvorite http://127.0.0.1:3478. Koristite tačno ovu adresu zbog provjere porijekla zahtjeva. Nakon promjene koda ugasite aplikaciju sa Ctrl+C i pokrenite `npm.cmd run build` prije ponovnog starta. Razvojno pokretanje nakon setupa je `npm.cmd run dev`. Zaustavljanje izdvojenog PostgreSQL klastera nakon gašenja aplikacije je `node cluster.mjs stop`.
+
+Skripta pokreće izdvojeni klaster na 127.0.0.1 port 55478, kreira adproming_demo, primjenjuje 001.sql i puni praznu bazu. Next.js i TypeScript koriste PostgreSQL putem pg. Aplikacijska uloga adweb ima ograničene dozvole. Administratorski DB ključ koristi samo lokalni alat za postavljanje i održavanje. Polja u app/schema.ts određuju obrasce i serverske provjere. JSONB pohranjuje vrijednosti, a strani ključevi štite veze. Nove migracije dodavati redom nakon 001.sql u setup.mjs i prethodno testirati na obnovljenoj kopiji.
+
+## Računi
+
+Početne nasumične lozinke nalaze se u .local/IME.txt samo na računaru gdje je izvršeno postavljanje. Ograničite pristup direktoriju na vlasnika. Promijenite početnu lozinku kroz Moja lozinka i uklonite njen lokalni zapis nakon sigurnog spremanja. Testovi pretpostavljaju originalne generičke demo račune.
+
+- admin ima uređivanje, odobrenja i upravljanje drugim računima.
+- radnik ima pregled kontrolne ploče, projekata bez iznosa i zadataka. Prikazani su svi zadaci.
+- demo ima pregled poslovnih podataka, priloge i izvoz. Namijenjen je isključivo izolovanoj demonstraciji.
+- Opcioni .local/profiles.json sadrži JSON mapu korisničkih imena na Admin, Standard ili Pregled. Setup dodaje samo nepostojeće račune. U Postavkama drugi administrator može promijeniti ulogu, resetovati lozinku ili deaktivirati račun. Aktivne sesije tada se poništavaju.
+
+## Funkcije po fazama
+
+| Faza | Modul | Implementirani lokalni obim |
+|---|---|---|
+|1|Kontrolna ploča|Aktivni projekti i zaposleni, svi sati, prihodi i troškovi bez obzira na plaćanje, razlika, otvorene stavke, rokovi i prečice|
+|1|Zaposleni|Kontakt, radni odnos, pozicija i dodjela projektu|
+|1|Projekti|Lokacija, voditelj kao tekst, naručilac iz partnera, rokovi, vrijednost i plan troškova|
+|1|Partneri|Tip saradnje, kontakti i status|
+|1|Inventar|Oznaka, radnik, predaja i povrat po zaduženju|
+|2|Radni sati|Vrsta i sati, administrator bira status kroz Uredi, odvojeni ukupni i odobreni sati|
+|2|Finansije|Ručne EUR stavke i broj fakture, iznosi sabrani u centima, filtrirani zbirovi|
+|2|Dokumenti|Radnik ili firma, istek, jedan privatni PDF/JPG/PNG do 5 MiB u bazi, zamjena i preuzimanje|
+|2|Odsustva|Raspon datuma, vrsta i status, sedmodnevni pregled i lista|
+|3|Zapošljavanje|Kandidati, izvor, bilješke i selekcija|
+|3|Zadaci|Osoba, projekt, rok, prioritet i kolone po statusu. Promjena statusa kroz uređivanje|
+|3|Izvještaji|Zbirovi sati za radnike i projekte, finansije i plan za projekte, CSV|
+|3|Postavke|Računi i tri fiksne uloge, pregled posljednjih 60 izmjena, dodatni ekran Oznake za prikaz postojećih statusa. Backup se pokreće iz terminala|
+
+Počnite s partnerom, zatim projektom i zaposlenim. Pretražite tabelu po vrijednosti polja ili imenu povezanog zapisa. CSV izvozi prikazane redove s razdjelnikom tačka-zarez. Prije brisanja potvrdite izbor. Zaštićeni zapis prvo odvežite u povezanim evidencijama. Kopije i privremene lozinke nikad ne dodavati u Git.
+
+## Testiranje i podaci
+
+Na čistom demo skupu pokrenite `npm.cmd test` uz aktivan server i Microsoft Edge. Test koristi zasebne kontekste preglednika, kreira i briše probne redove te ostavlja audit. Provjerava CSV, CRUD, ograničenja uloga i binarni prilog. Početni očekivani zbir je 192 sata (180 odobrenih), 126.690 EUR prihoda i 46.981,35 EUR troškova.
+
+`node setup.mjs seed` puni samo praznu evidenciju i dopunjava prazne priloge generisanih dokumenata. `node setup.mjs clear-demo` u transakciji briše samo označene seed zapise, uključujući njihove izmjene. Ručni zapisi ostaju. Ako su povezani, brisanje se poništava. Ne briše korisnike ni dnevnik. Za potpuno nov skup koristite praznu izdvojenu instalaciju.
+
+## Kopije i obnova
+
+1. Pokrenite `node setup.mjs backup`. Kopija .local/demo-*.dump uključuje evidencije, priloge, račune, sesije i audit. Zaštitite je kao povjerljivu. Čuvajte šifrovanu kopiju van računara.
+2. `node restore-check.mjs` obnavlja posljednju kopiju u novu privremenu bazu, ispisuje broj redova po tipu, provjerava čišćenje u transakciji, pa uklanja isključivo tu privremenu bazu. Očekuje popunjen demo.
+3. Za trajnu obnovu zaustavite web servis, sačuvajte trenutnu kopiju, pripremite zaseban klaster s ulogama adlocal i adweb i praznu bazu. Koristite pg_restore --exit-on-error -d adproming_demo uz odabranu kopiju i zaštićeni pristup novom klasteru. Poništite obnovljene sesije, provjerite logine, dozvole, broj zapisa, finansijske zbirove i preuzimanje priloga prije zamjene. Stari klaster čuvajte za povrat.
+
+## Hostinger i primopredaja · plan bez objave
+
+- Nakon odobrenja provjeriti paket, regiju i podršku za Node i PostgreSQL. Planirati zaseban VPS ili servis, domenu, izolovanu bazu i privatne tajne. Windows skripta ne radi na Linuxu. Tamo zasebno pripremiti PostgreSQL 17 na lokalnom portu 55478, prilagoditi cluster.mjs putanjama i upravljanju servisom ili izvršiti migraciju i kreiranje uloga odvojeno.
+- Graditi iz provjerenog commita. Postaviti privatni ključ za adweb izvan javnog korijena kao .local/webpass. Node servis vezati za loopback, postaviti DEMO_ORIGIN na tačan HTTPS origin bez završne kose crte. Preko obrnutog proxyja sačuvati Host, nametnuti HTTPS, ograničiti veličinu zahtjeva, učestalost prijava i pristup. Koristiti nove lozinke i čisti seed. Nikad ne prenositi lokalni .local na hosting.
+- Prije pregleda provjeriti izolaciju, privatnost priloga, sigurnosne zaglavlja i kolačiće, dvije fizičke jedinice, istek sesije i oporavak. Uključiti automatski dnevni backup, nadzor i redovnu probu obnove. Za pregled dati samo zaseban račun Pregled po odobrenju.
+- Za produkciju odvojiti instalaciju bez seeda i generičkih računa. Ukloniti demo pretpostavke u kodu, usaglasiti prava i zaštitu podataka, provjeriti skeniranje priloga, ograničenja i performanse većih evidencija, nezavisno testirati sigurnost. Predati administratorski pristup sigurnim kanalom, uputstvo, izvoz, podatke o hostingu i zapisnik obnove. Bez računovodstva, obračuna plata, PDV-a ili vanjskih integracija.

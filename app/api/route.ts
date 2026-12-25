@@ -1,0 +1,353 @@
+﻿import { NextRequest, NextResponse } from "next/server";
+import { Pool } from "pg";
+import { readFileSync } from "node:fs";
+import {
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+  createHash,
+} from "node:crypto";
+import { visible, fields, links } from "../schema";
+const pool = new Pool({
+  host: "127.0.0.1",
+  port: 55478,
+  user: "adweb",
+  password: readFileSync(".local/webpass", "utf8"),
+  database: "adproming_demo",
+});
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+const rand = () => randomBytes(32).toString("hex");
+const pass = (s: string) => {
+  const salt = rand();
+  return salt + ":" + scryptSync(s, salt, 64).toString("hex");
+};
+function check(ok: unknown, msg = "Provjerite unesene podatke.") {
+  if (!ok) throw new Error("!" + msg);
+}
+export async function POST(req: NextRequest) {
+  const origin = process.env.DEMO_ORIGIN || "http://127.0.0.1:3478";
+  const error = (message: string, status = 400) =>
+    NextResponse.json({ message }, { status });
+  if (
+    req.headers.get("origin") !== origin ||
+    req.headers.get("host") !== new URL(origin).host
+  )
+    return error("Pristup odbijen", 403);
+  if (Number(req.headers.get("content-length") ?? Infinity) > 5500000)
+    return error("Prevelik zahtjev");
+  const db = await pool.connect();
+  const q = async (sql: string, args: unknown[] = []) =>
+    (await db.query(sql, args)).rows;
+  try {
+    const f = await req.formData(),
+      get = (key: string) => String(f.get(key) ?? "").trim();
+    const action = get("action"),
+      token = hash(req.cookies.get("ad_demo")?.value || "");
+    if (action === "login") {
+      const login = get("login").toLowerCase().slice(0, 64);
+      await q("delete from failures where at_time<now()-interval '10 minutes'");
+      if (
+        (await q("select 1 from failures where login=$1", [login])).length >= 8
+      )
+        return error("Pokušajte za 10 minuta.", 429);
+      const [a] = await q("select * from accounts where login=$1 and active", [
+        login,
+      ]);
+      const [salt, digest] = (a?.pass || "dummy:").split(":");
+      const key = scryptSync(get("pass").slice(0, 128), salt, 64);
+      if (!a || !timingSafeEqual(key, Buffer.from(digest, "hex"))) {
+        await q("insert into failures(login) values($1)", [login]);
+        return error("Pogrešni podaci za prijavu.", 401);
+      }
+      const raw = rand();
+      await q("delete from sessions where token=$1 or expires<now()", [token]);
+      await q("insert into sessions(token,uid) values($1,$2)", [
+        hash(raw),
+        a.id,
+      ]);
+      const res = NextResponse.json({});
+      res.cookies.set("ad_demo", raw, {
+        sameSite: "strict",
+        httpOnly: true,
+        secure: origin.startsWith("https:"),
+        maxAge: 28800,
+        path: "/",
+      });
+      return res;
+    }
+    if (action === "logout") {
+      await q("delete from sessions where token=$1", [token]);
+      const r = NextResponse.json({});
+      r.cookies.delete("ad_demo");
+      return r;
+    }
+    const [u] = await q(
+      "select id,role,login from accounts join sessions on uid=id where token=$1 and expires>now() and active",
+      [token],
+    );
+    if (!u) return error("Prijavite se.", 401);
+    const allowed = visible(u.role),
+      admin = u.role === "Admin",
+      id = Number(get("id")),
+      k = get("kind");
+    if (action === "password") {
+      const before = get("current"),
+        after = get("next");
+      check(
+        after.length >= 12 && after.length <= 128 && before !== after,
+        "Odaberite novu lozinku od 12 do 128 znakova.",
+      );
+      const [row] = await q("select pass from accounts where id=$1", [u.id]);
+      const [salt, digest] = row.pass.split(":");
+      check(
+        timingSafeEqual(
+          scryptSync(before.slice(0, 128), salt, 64),
+          Buffer.from(digest, "hex"),
+        ),
+        "Trenutna lozinka nije ispravna.",
+      );
+      await q("begin");
+      check(
+        (
+          await q(
+            "update accounts set pass=$1 where id=$2 and pass=$3 returning id",
+            [pass(after), u.id, row.pass],
+          )
+        ).length,
+      );
+      await q("delete from sessions where uid=$1 and token<>$2", [u.id, token]);
+      await q("insert into audit(actor,event) values($1,$2)", [
+        u.login,
+        "Promjena lozinke",
+      ]);
+      await q("commit");
+      return NextResponse.json({});
+    }
+    if (action === "load") {
+      const rows = await q(
+        "select id,kind,d,ext,revision from records where kind=any($1) order by id desc",
+        [allowed],
+      );
+      if (admin)
+        for (const a of await q(
+          "select id,login,role,active from accounts order by id",
+        ))
+          rows.push({
+            id: a.id,
+            kind: "Postavke",
+            d: {
+              Korisnik: a.login,
+              Uloga: a.role,
+              Status: a.active ? "Aktivan" : "Neaktivan",
+            },
+          });
+      if (u.role === "Standard")
+        for (const r of rows) {
+          if (r.kind === "Projekti")
+            for (const n of ["Vrijednost EUR", "Plan EUR", "Naručilac"])
+              delete r.d[n];
+          if (r.d.Radnik)
+            r.d.Radnik = (
+              await q(
+                "select d->>'Ime i prezime' as name from records where id=$1",
+                [r.d.Radnik],
+              )
+            )[0]?.name;
+        }
+      return NextResponse.json({
+        u,
+        rows,
+        audit: admin
+          ? await q("select * from audit order by id desc limit 60")
+          : [],
+        labels: await q("select d from records where kind='Oznake'"),
+      });
+    }
+    if (action === "file" && allowed.includes("Dokumenti")) {
+      const [r] = await q(
+        "select attachment,ext from records where id=$1 and kind='Dokumenti'",
+        [id],
+      );
+      check(r?.ext);
+      return new Response(r.attachment, {
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": "attachment; filename=AD-" + id + "." + r.ext,
+          "Cache-Control": "private,no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+    if (!admin || !allowed.includes(k))
+      return error("Nemate pravo izmjene.", 403);
+    check(
+      ["save", "delete"].includes(action) &&
+        Number.isSafeInteger(id) &&
+        id >= 0,
+    );
+    await q("begin");
+    const account = k === "Postavke";
+    if (id && !account)
+      check(
+        (
+          await q(
+            "select 1 from records where id=$1 and kind=$2 and revision=$3 for update",
+            [id, k, get("revision")],
+          )
+        ).length,
+        "Zapis je promijenjen. Osvježite prikaz.",
+      );
+    let result = id;
+    if (action === "delete") {
+      check(!account && id && get("confirm") === "DA");
+      await q("delete from records where id=$1", [id]);
+    } else {
+      const d: Record<string, string> = {};
+      for (const { name, type, required } of fields(k)) {
+        const v = get(name);
+        check(v.length <= 500 && (!required || v), "Provjerite polje " + name);
+        if (v) {
+          if (type.includes("|")) check(type.split("|").includes(v));
+          if (type === "email") check(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v));
+          if (type === "date")
+            check(
+              /^\d{4}-\d\d-\d\d$/.test(v) &&
+                Number.isFinite(Date.parse(v)) &&
+                new Date(v).toISOString().startsWith(v),
+            );
+          if (type === "number")
+            check(
+              /^\d{1,9}(\.\d{1,2})?$/.test(v) &&
+                (name !== "Sati" || (+v > 0 && +v <= 24)),
+            );
+          if (type.startsWith("@"))
+            check(
+              /^\d+$/.test(v) &&
+                (
+                  await q("select 1 from records where id=$1 and kind=$2", [
+                    v,
+                    links[name],
+                  ])
+                ).length,
+            );
+        }
+        d[name] = v;
+      }
+      for (const [a, b] of [
+        ["Od", "Do"],
+        ["Izdano", "Ističe"],
+        ["Predaja", "Povrat"],
+        ["Početak", "Završetak"],
+      ])
+        check(!d[b] || d[b] >= d[a], "Završni datum prethodi početnom.");
+      if (k === "Dokumenti")
+        check(d.Radnik || d.Firma, "Odaberite radnika ili upišite firmu.");
+      if (k === "Oznake")
+        check(
+          allowed.includes(d.Modul) &&
+            fields(d.Modul).some(
+              (x) =>
+                x.name === "Status" &&
+                x.type.split("|").includes(d["Izvorni status"]),
+            ),
+        );
+      if (account) {
+        const pwd = d.Lozinka,
+          login = d.Korisnik.toLowerCase();
+        check(
+          id !== u.id &&
+            /^[a-z0-9._-]{3,40}$/.test(login) &&
+            ((id && !pwd) || (pwd.length >= 12 && pwd.length <= 128)),
+          "Za drugi račun unesite korisničko ime i lozinku od najmanje 12 znakova. Kod izmjene lozinka može ostati prazna.",
+        );
+        const args = [
+          login,
+          d.Uloga,
+          d.Status === "Aktivan",
+          pwd ? pass(pwd) : null,
+        ];
+        if (id) {
+          check(
+            (
+              await q(
+                "update accounts set login=$1,role=$2,active=$3,pass=coalesce($4,pass) where id=$5 returning id",
+                [...args, id],
+              )
+            ).length,
+          );
+          await q("delete from sessions where uid=$1", [id]);
+        } else
+          result = (
+            await q(
+              "insert into accounts(login,role,active,pass) values($1,$2,$3,$4) returning id",
+              args,
+            )
+          )[0].id;
+      } else {
+        const args = [
+          d,
+          d.Radnik || null,
+          d.Projekt || null,
+          d.Naručilac || null,
+        ];
+        if (id)
+          await q(
+            "update records set d=$1,employee=$2,project=$3,partner=$4,revision=revision+1 where id=$5",
+            [...args, id],
+          );
+        else
+          result = (
+            await q(
+              "insert into records(d,employee,project,partner,kind) values($1,$2,$3,$4,$5) returning id",
+              [...args, k],
+            )
+          )[0].id;
+        const file = f.get("file");
+        if (k === "Dokumenti" && file instanceof File && file.size) {
+          const buf = Buffer.from(await file.arrayBuffer()),
+            ext = file.name.split(".").pop()?.toLowerCase() || "";
+          const sig: Record<string, string> = {
+            pdf: "255044462d",
+            jpg: "ffd8ff",
+            jpeg: "ffd8ff",
+            png: "89504e470d0a1a0a",
+          };
+          check(
+            file.size <= 5242880 &&
+              Object.hasOwn(sig, ext) &&
+              buf.toString("hex", 0, 8).startsWith(sig[ext]),
+            "Dozvoljen je PDF, JPG ili PNG do 5 MB.",
+          );
+          await q("update records set attachment=$1,ext=$2 where id=$3", [
+            buf,
+            ext,
+            result,
+          ]);
+        }
+      }
+    }
+    await q("insert into audit(actor,event) values($1,$2)", [
+      u.login,
+      (action === "delete" ? "Brisanje" : id ? "Izmjena" : "Unos") +
+        " • " +
+        k +
+        " #" +
+        result,
+    ]);
+    await q("commit");
+    return NextResponse.json({ id: result });
+  } catch (e: any) {
+    await db.query("rollback");
+    return error(
+      e.code === "23503"
+        ? "Zapis ima povezane evidencije."
+        : e.code === "23505"
+          ? "Naziv već postoji."
+          : e.message.startsWith("!")
+            ? e.message.slice(1)
+            : "Provjerite podatke i vezu s bazom.",
+    );
+  } finally {
+    db.release();
+  }
+}

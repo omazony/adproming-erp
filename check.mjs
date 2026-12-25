@@ -1,0 +1,137 @@
+﻿import { chromium } from "playwright-core";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const b = await chromium.launch({ channel: "msedge" });
+const url = "http://127.0.0.1:3478";
+const tag = "QA " + Date.now();
+async function login(user, width = 1440) {
+  const p = await b.newPage({ viewport: { width, height: 900 } });
+  p.setDefaultTimeout(7000);
+  await p.goto(url);
+  await p.waitForLoadState("networkidle");
+  await p.fill("[name=login]", user);
+  await p.fill(
+    "[name=pass]",
+    fs.readFileSync(".local/" + user + ".txt", "utf8"),
+  );
+  await p.click("button");
+  await p.waitForSelector("nav");
+  assert(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  console.log(user, width, await p.locator("strong").allTextContents());
+  return p;
+}
+const nav = (p, name) =>
+  p.locator("nav button").filter({ hasText: name }).click();
+const api = (p, fields) =>
+  p.request.post(url + "/api", { headers: { Origin: url }, multipart: fields });
+try {
+  const p = await login("admin");
+  await nav(p, "Partneri");
+  p.on("dialog", (d) => d.accept());
+  await p.getByText("Novi zapis", { exact: false }).click();
+  await p.fill("[name=Naziv]", tag);
+  await p.getByText("Sačuvaj").click();
+  await p.getByText(tag).waitFor();
+  await p.locator("tr").filter({ hasText: tag }).getByText("Uredi").click();
+  await p.fill("[name=Kontakt]", "Provjera");
+  await p.getByText("Sačuvaj").click();
+  await p.getByText("Provjera").waitFor();
+  await p.getByText("Odjava").click();
+  await p.waitForSelector("[name=login]");
+  assert.equal((await api(p, { action: "load" })).status(), 401);
+  const m = await login("admin", 390);
+  await nav(m, "Partneri");
+  await m.fill('[placeholder="Pretraži evidenciju"]', tag);
+  await m.getByText("Provjera").waitFor();
+  m.on("dialog", (d) => d.accept());
+  await m.getByText("Obriši").click();
+  await m.getByText(tag).waitFor({ state: "detached" });
+  await nav(m, "Izvještaji");
+  const dl = m.waitForEvent("download");
+  await m.getByText("CSV ↓").click();
+  const csv = fs.readFileSync(await (await dl).path(), "utf8");
+  assert(
+    csv.includes("Savinja") && csv.includes('"64"') && csv.includes('"60"'),
+  );
+  console.log("CRUD, CSV, persistence OK");
+  const { rows } = await (await api(m, { action: "load" })).json();
+  for (const kind of new Set(rows.map((x) => x.kind))) {
+    if (["Postavke", "Oznake"].includes(kind)) continue;
+    const row = rows.find((x) => x.kind === kind);
+    const data = { action: "save", kind, ...row.d };
+    if (kind === "Dokumenti") {
+      const file = {
+        name: "test.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      };
+      assert.equal(
+        (
+          await api(m, { ...data, file: { ...file, name: "bad.pdf" } })
+        ).status(),
+        400,
+      );
+      data.file = file;
+    }
+    const result = await (await api(m, data)).json();
+    assert(result.id, kind + JSON.stringify(result));
+    const id = String(result.id);
+    if (data.file)
+      assert.deepEqual(
+        await (await api(m, { action: "file", id })).body(),
+        data.file.buffer,
+      );
+    assert((await api(m, { ...data, id, revision: "1" })).ok());
+    assert(
+      (
+        await api(m, {
+          action: "delete",
+          kind,
+          id,
+          revision: "2",
+          confirm: "DA",
+        })
+      ).ok(),
+    );
+    console.log(kind, "OK");
+  }
+  const partner = rows.find(
+    (r) =>
+      r.kind === "Partneri" && rows.some((x) => x.d.Naručilac === String(r.id)),
+  );
+  assert.equal(
+    (
+      await api(m, {
+        action: "delete",
+        kind: partner.kind,
+        id: String(partner.id),
+        revision: String(partner.revision),
+        confirm: "DA",
+      })
+    ).status(),
+    400,
+  );
+  for (const user of ["demo", "radnik"]) {
+    const page = await login(user, 768);
+    assert.equal(
+      (await api(page, { action: "save", kind: "Partneri" })).status(),
+      403,
+    );
+    const view = await (await api(page, { action: "load" })).json();
+    assert(
+      !view.rows.some(
+        (x) =>
+          x.kind === "Postavke" ||
+          (user === "radnik" && (x.kind === "Finansije" || x.d["Plan EUR"])),
+      ),
+    );
+  }
+  console.log("RBAC OK");
+} finally {
+  await b.close();
+}

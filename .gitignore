@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.local/
+.env*
+*.log
+*.tsbuildinfo
+*.pdf
+*.dump
+*.bak
+.cache/
+
+next-env.d.ts
+*.env
+*.sql.gz
+uploads/
+backups/
+*.txt

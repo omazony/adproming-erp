@@ -1,0 +1,679 @@
+﻿"use client";
+import { useEffect, useState } from "react";
+import { fields, visible, links, Row } from "./schema";
+type State = {
+  rows: Row[];
+  u: { id: number; login: string; role: string };
+  labels: Row[];
+  audit: { id: number; actor: string; event: string; at_time: string }[];
+};
+const home = "Kontrolna ploča",
+  report = "Izvještaji";
+const today = new Date().toISOString().slice(0, 10);
+const fmt = (n: number) =>
+  new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(n / 100);
+const money = (n: number) => fmt(n) + " €";
+const first = (r: Row) => r.d[fields(r.kind)[0].name] || "";
+const brand = (
+  <h2>
+    <i>AD</i> Proming
+  </h2>
+);
+export default function Page() {
+  const [s, set] = useState<State>(),
+    [k, go] = useState(home),
+    [query, search] = useState(""),
+    [edit, open] = useState<Row>(),
+    [err, msg] = useState(""),
+    [password, changePassword] = useState(false),
+    [busy, lock] = useState(false),
+    [status, filter] = useState("");
+  function nav(m: string) {
+    changePassword(false);
+    go(m);
+    search("");
+    filter("");
+    open(undefined);
+    msg("");
+  }
+  async function send(action: string, data = new FormData(), r?: Row) {
+    if (
+      action === "delete" &&
+      !confirm("Trajno obrisati zapis „" + first(r!) + "“?")
+    )
+      return;
+    lock(true);
+    msg("");
+    if (r) {
+      data.set("id", String(r.id));
+      data.set("revision", String(r.revision));
+      data.set("kind", r.kind);
+    }
+    if (action === "delete") data.set("confirm", "DA");
+    try {
+      data.set("action", action);
+      const res = await fetch("/api", { method: "POST", body: data });
+      if (!res.ok) {
+        if (res.status === 401) {
+          set(undefined);
+          nav(home);
+        }
+        if (action !== "load" || res.status !== 401)
+          msg((await res.json()).message);
+        return;
+      }
+      if (action === "file") {
+        download(await res.blob(), "AD-" + r!.id + "." + r!.ext);
+        return;
+      }
+      if (action === "load") set(await res.json());
+      else if (action === "logout") {
+        set(undefined);
+        nav(home);
+      } else {
+        open(undefined);
+        changePassword(false);
+        await send("load");
+      }
+    } catch {
+      msg("Veza sa serverom nije dostupna.");
+    } finally {
+      lock(false);
+    }
+  }
+  useEffect(() => {
+    void send("load");
+  }, []);
+  function download(blob: Blob, name: string) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  if (!s)
+    return (
+      <section className="login">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send("login", new FormData(e.currentTarget));
+          }}
+        >
+          {brand}
+          <small>DEMO · TESTNI PODACI</small>
+          <h1>Prijava u ERP</h1>
+          <label>
+            Korisnik
+            <input name="login" required autoComplete="username" />
+          </label>
+          <label>
+            Lozinka
+            <input
+              name="pass"
+              type="password"
+              required
+              autoComplete="current-password"
+            />
+          </label>
+          <p role="alert">{err}</p>
+          <button disabled={busy}>Prijava</button>
+        </form>
+      </section>
+    );
+  const { rows, u } = s,
+    admin = u.role === "Admin",
+    limited = u.role === "Standard";
+  const menu = [home, ...visible(u.role), ...(limited ? [] : [report])];
+  const all = (m: string) => rows.filter((r) => r.kind === m);
+  const ref = (kind: string, id: string) =>
+    all(kind).find((r) => String(r.id) === id);
+  const show = (r: Row, n: string) => {
+    const v = r.d[n],
+      target = links[n] && ref(links[n], v);
+    return target
+      ? first(target)
+      : n === "Status"
+        ? s.labels.find(
+            (l) => l.d.Modul === r.kind && l.d["Izvorni status"] === v,
+          )?.d.Prikaz || v
+        : v || "";
+  };
+  const sum = (rs: Row[], n: string) =>
+    rs.reduce((a, r) => a + Math.round(Number(r.d[n] || 0) * 100), 0);
+  const hours = all("Radni sati"),
+    finance = all("Finansije"),
+    projects = all("Projekti"),
+    workers = all("Zaposleni");
+  const amount = (type: string, rs = finance) =>
+    sum(
+      rs.filter((r) => r.d.Tip === type),
+      "Iznos EUR",
+    );
+  const income = amount("Prihod"),
+    cost = amount("Trošak");
+  const active = (rs: Row[]) =>
+    rs.filter((r) => r.d.Status === "Aktivan").length;
+  const stats = [
+    ["Aktivni projekti", active(projects), "Projekti"],
+    ["Aktivni zaposleni", active(workers), "Zaposleni"],
+    ["Evidentirani sati", fmt(sum(hours, "Sati")), "Radni sati"],
+    ["Prihodi", money(income), "Finansije"],
+    ["Troškovi", money(cost), "Finansije"],
+    ["Razlika", money(income - cost), report],
+  ];
+  const reports: Row[] = [...projects, ...workers].map((r) => {
+    const project = r.kind === "Projekti",
+      key = project ? "Projekt" : "Radnik";
+    const match = (x: Row) => x.d[key] === String(r.id),
+      hs = hours.filter(match),
+      fs = finance.filter(match);
+    const a = amount("Prihod", fs),
+      b = amount("Trošak", fs);
+    const d: Record<string, string> = {
+      Grupa: key,
+      Naziv: first(r),
+      Sati: fmt(sum(hs, "Sati")),
+      Odobreno: fmt(
+        sum(
+          hs.filter((x) => x.d.Status === "Odobreno"),
+          "Sati",
+        ),
+      ),
+    };
+    if (project)
+      Object.assign(d, {
+        "Prihod EUR": fmt(a),
+        "Trošak EUR": fmt(b),
+        "Razlika EUR": fmt(a - b),
+        "Vrijednost EUR": r.d["Vrijednost EUR"],
+        "Plan EUR": r.d["Plan EUR"],
+      });
+    return { ...r, d };
+  });
+  const records = k === report ? reports : all(k);
+  const cols =
+    k === report
+      ? [
+          "Grupa",
+          "Naziv",
+          "Sati",
+          "Odobreno",
+          "Prihod EUR",
+          "Trošak EUR",
+          "Razlika EUR",
+          "Vrijednost EUR",
+          "Plan EUR",
+        ]
+      : fields(k)
+          .map((f) => f.name)
+          .filter(
+            (n) =>
+              n !== "Lozinka" &&
+              (!limited ||
+                !["Vrijednost EUR", "Plan EUR", "Naručilac"].includes(n)),
+          );
+  const list = records.filter(
+    (r) =>
+      (!status || status === r.d.Status) &&
+      cols.some((n) => show(r, n).toLowerCase().includes(query.toLowerCase())),
+  );
+  if (["Odsustva", "Zadaci", "Dokumenti"].includes(k)) {
+    const n = (
+      { Odsustva: "Od", Zadaci: "Rok", Dokumenti: "Ističe" } as Record<
+        string,
+        string
+      >
+    )[k];
+    list.sort((a, b) => a.d[n].localeCompare(b.d[n]));
+  }
+  function csv() {
+    const quote = (v: string) =>
+      '"' +
+      (/^[\s]*[=+@-]/.test(v) && !/^-[0-9.,]+$/.test(v) ? "'" : "") +
+      v.replaceAll('"', '""') +
+      '"';
+    download(
+      new Blob(
+        [
+          "\ufeff" +
+            [cols, ...list.map((r) => cols.map((n) => show(r, n)))]
+              .map((line) => line.map(quote).join(";"))
+              .join("\r\n"),
+        ],
+        { type: "text/csv;charset=utf-8" },
+      ),
+      "DEMO-" + k + ".csv",
+    );
+  }
+  const upcoming = [
+    ...all("Zadaci").filter((r) => r.d.Status !== "Završeno"),
+    ...all("Dokumenti").filter((r) => r.d.Ističe),
+    ...finance.filter((r) => r.d.Status !== "Plaćeno"),
+  ];
+  const due = (r: Row) => r.d.Rok || r.d.Ističe || r.d.Datum;
+  const shortcut = (r: Row) => (
+    <button
+      className="line"
+      key={r.id}
+      onClick={() => {
+        nav(r.kind);
+        search(first(r));
+      }}
+    >
+      <span>
+        <b>{r.d.Faktura || first(r)}</b>
+        <br />
+        {show(r, "Radnik") || show(r, "Projekt")} · {r.kind}
+      </span>
+      <em className={due(r) < today ? "late" : ""}>{due(r)}</em>
+    </button>
+  );
+  return (
+    <div className="shell">
+      <aside>
+        {brand}
+        <small>DEMO · TESTNI PODACI</small>
+        <nav>
+          {menu.map((m, i) => (
+            <button
+              key={m}
+              className={k === m ? "on" : ""}
+              onClick={() => nav(m)}
+            >
+              <span>{String(i + 1).padStart(2, "0")}</span>
+              {m}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <main>
+        <header>
+          <div>
+            <small>AD PROMING / ERP</small>
+            <h1>{k}</h1>
+          </div>
+          <div>
+            {u.login} · {u.role}{" "}
+            <button
+              className="soft"
+              onClick={() => {
+                msg("");
+                changePassword(true);
+              }}
+            >
+              Moja lozinka
+            </button>
+            {password && (
+              <div className="overlay">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    send("password", new FormData(e.currentTarget));
+                  }}
+                >
+                  <h2>Promjena lozinke</h2>
+                  <label>
+                    Trenutna lozinka
+                    <input
+                      type="password"
+                      name="current"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Nova lozinka
+                    <input
+                      type="password"
+                      name="next"
+                      autoComplete="new-password"
+                      minLength={12}
+                      maxLength={128}
+                      required
+                    />
+                  </label>
+                  <p role="alert">{err}</p>
+                  <button disabled={busy}>Sačuvaj</button>
+                  <button
+                    className="soft"
+                    type="button"
+                    onClick={() => {
+                      msg("");
+                      changePassword(false);
+                    }}
+                  >
+                    Otkaži
+                  </button>
+                </form>
+              </div>
+            )}
+            <button className="soft" onClick={() => send("logout")}>
+              Odjava
+            </button>
+          </div>
+        </header>
+        {err && !edit && <p role="alert">{err}</p>}
+        {!limited && [home, report, "Finansije", "Radni sati"].includes(k) && (
+          <div className="stats">
+            {stats.map(([title, value, m]) => (
+              <button key={title} onClick={() => nav(String(m))}>
+                {title}
+                <strong>{value}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+        {k === home ? (
+          <div className="panels">
+            <article>
+              <h3>Pregled gradilišta</h3>
+              {projects.map((r) => (
+                <button
+                  key={r.id}
+                  className="line"
+                  onClick={() => {
+                    nav("Projekti");
+                    search(first(r));
+                  }}
+                >
+                  <span>
+                    <b>{first(r)}</b>
+                    <br />
+                    {r.d.Mjesto} · {r.d.Država}
+                  </span>
+                  <em>
+                    {limited
+                      ? r.d.Status
+                      : fmt(
+                          sum(
+                            hours.filter((x) => x.d.Projekt === String(r.id)),
+                            "Sati",
+                          ),
+                        ) + " h"}
+                  </em>
+                </button>
+              ))}
+              <h3>Prečice</h3>
+              {menu.slice(1, 6).map((m) => (
+                <button key={m} className="soft" onClick={() => nav(m)}>
+                  {m} →
+                </button>
+              ))}
+            </article>
+            <article>
+              <h3>Otvorene obaveze · {upcoming.length}</h3>
+              {upcoming
+                .filter((r) => r.kind !== "Dokumenti")
+                .sort((a, b) => due(a).localeCompare(due(b)))
+                .map(shortcut)}
+            </article>
+            {!limited && (
+              <article>
+                <h3>Isticanje dokumenata</h3>
+                {upcoming
+                  .filter((r) => r.kind === "Dokumenti")
+                  .sort((a, b) => due(a).localeCompare(due(b)))
+                  .map(shortcut)}
+              </article>
+            )}
+          </div>
+        ) : (
+          <>
+            <article>
+              <header>
+                <input
+                  placeholder="Pretraži evidenciju"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {cols.includes("Status") && (
+                  <select
+                    value={status}
+                    onChange={(e) => filter(e.target.value)}
+                  >
+                    <option value="">Svi statusi</option>
+                    {[...new Set(records.map((r) => r.d.Status))].map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                )}
+                <span>{list.length} zapisa</span>
+                <button className="soft" onClick={csv}>
+                  CSV ↓
+                </button>
+                {admin && k !== report && (
+                  <button
+                    onClick={() => {
+                      msg("");
+                      open({ id: 0, d: {}, kind: k, revision: 0 });
+                    }}
+                  >
+                    + Novi zapis
+                  </button>
+                )}
+              </header>
+              {k === "Radni sati" && (
+                <p>Odabrano · {fmt(sum(list, "Sati"))} h</p>
+              )}
+              {k === "Finansije" && (
+                <p>
+                  Odabrano · Prihod {money(amount("Prihod", list))} · Trošak{" "}
+                  {money(amount("Trošak", list))} · Razlika{" "}
+                  {money(amount("Prihod", list) - amount("Trošak", list))}
+                </p>
+              )}
+              {k === "Zadaci" && (
+                <div className="board">
+                  {["Otvoreno", "U toku", "Završeno"].map((st) => (
+                    <section key={st}>
+                      <b>{st}</b>
+                      {list
+                        .filter((r) => r.d.Status === st)
+                        .map((r) => (
+                          <button
+                            key={r.id}
+                            className="line"
+                            onClick={() => (admin ? open(r) : search(first(r)))}
+                          >
+                            <span>
+                              {first(r)}
+                              <br />
+                              {show(r, "Radnik")}
+                            </span>
+                            <em
+                              className={
+                                st !== "Završeno" && r.d.Rok < today
+                                  ? "late"
+                                  : ""
+                              }
+                            >
+                              {r.d.Rok}
+                            </em>
+                          </button>
+                        ))}
+                    </section>
+                  ))}
+                </div>
+              )}
+              {k === "Odsustva" && (
+                <div className="board">
+                  {Array.from({ length: 7 }, (_, i) =>
+                    new Date(Date.now() + 86400000 * i)
+                      .toISOString()
+                      .slice(0, 10),
+                  ).map((day) => (
+                    <section key={day}>
+                      <b>{day}</b>
+                      {list
+                        .filter(
+                          (r) =>
+                            r.d.Od <= day &&
+                            r.d.Do >= day &&
+                            r.d.Status !== "Odbijeno",
+                        )
+                        .map((r) => (
+                          <p key={r.id}>
+                            {show(r, "Radnik")} · {r.d.Vrsta} ({r.d.Status})
+                          </p>
+                        ))}
+                    </section>
+                  ))}
+                </div>
+              )}
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {admin && k !== report && <th>Radnje</th>}
+                      {cols.map((n) => (
+                        <th key={n}>{n}</th>
+                      ))}
+                      {k === "Dokumenti" && <th>Prilog</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map((r) => (
+                      <tr key={r.id}>
+                        {admin && k !== report && (
+                          <td>
+                            {(k !== "Postavke" || r.id !== u.id) && (
+                              <button
+                                className="soft"
+                                onClick={() => {
+                                  msg("");
+                                  open(r);
+                                }}
+                              >
+                                Uredi
+                              </button>
+                            )}
+                            {k !== "Postavke" && (
+                              <button
+                                disabled={busy}
+                                className="remove"
+                                onClick={() => send("delete", undefined, r)}
+                              >
+                                Obriši
+                              </button>
+                            )}
+                          </td>
+                        )}
+                        {cols.map((n) => (
+                          <td key={n}>
+                            {n === "Status" ? (
+                              <em>{show(r, n)}</em>
+                            ) : (
+                              show(r, n) || "—"
+                            )}
+                          </td>
+                        ))}
+                        {k === "Dokumenti" && (
+                          <td>
+                            {r.ext && (
+                              <button
+                                onClick={() => send("file", undefined, r)}
+                              >
+                                Preuzmi {r.ext}
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!list.length && <p>Nema zapisa za prikaz.</p>}
+            </article>
+            {k === "Postavke" && (
+              <article>
+                <h3>Dnevnik izmjena</h3>
+                {s.audit.map((a) => (
+                  <p key={a.id}>
+                    {new Date(a.at_time).toLocaleString("bs")} · {a.actor} ·{" "}
+                    {a.event}
+                  </p>
+                ))}
+              </article>
+            )}
+          </>
+        )}
+        {edit && (
+          <div className="overlay">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send("save", new FormData(e.currentTarget), edit);
+              }}
+            >
+              <h2>
+                {edit.id ? "Uredi" : "Novi zapis"} · {k}
+              </h2>
+              <div className="grid">
+                {fields(k).map(({ name, type, required }) => {
+                  const props = {
+                    name,
+                    required,
+                    defaultValue: edit.d[name] || "",
+                  };
+                  return (
+                    <label key={name}>
+                      {name}
+                      {required ? " *" : ""}
+                      {type.startsWith("@") ? (
+                        <select {...props}>
+                          <option value="">Odaberi</option>
+                          {all(type.slice(1)).map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {first(r)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : type.includes("|") ? (
+                        <select {...props}>
+                          {type.split("|").map((t) => (
+                            <option key={t}>{t}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          {...props}
+                          type={type}
+                          step={type === "number" ? "0.01" : undefined}
+                          maxLength={500}
+                        />
+                      )}
+                    </label>
+                  );
+                })}
+                {k === "Dokumenti" && (
+                  <label>
+                    Prilog do 5 MB
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      name="file"
+                    />
+                  </label>
+                )}
+              </div>
+              <p role="alert">{err}</p>
+              <button disabled={busy}>Sačuvaj</button>{" "}
+              <button
+                type="button"
+                className="soft"
+                onClick={() => {
+                  open(undefined);
+                  msg("");
+                }}
+              >
+                Otkaži
+              </button>
+            </form>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
