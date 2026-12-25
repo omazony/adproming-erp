@@ -53,8 +53,11 @@ export function Notifications({
                     visit(n);
                   }}
                 >
-                  <b>{n.title}</b>
-                  <span>{n.date} →</span>
+                  <b>{n.title.split(" · ")[0]}</b>
+                  <span>
+                    {n.title.split(" · ").slice(1).join(" · ") || n.kind}
+                  </span>
+                  <time>{n.date}</time>
                 </button>
                 <button className="soft" onClick={() => mark(n.key, !n.seen)}>
                   {n.seen ? "Označi nepročitano" : "Označi pročitano"}

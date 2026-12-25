@@ -1,10 +1,14 @@
-﻿export const noticeTables = [
+import { today } from "./invoices.mjs";
+export const noticeTables = [
+  "pay_keys(item int primary key,slot varchar(80) unique,receipt char(64) unique,foreign key(item) references records(id) on delete cascade)",
   "account_worker(uid int primary key,worker int not null unique,foreign key(uid) references accounts(id) on delete cascade,foreign key(worker) references records(id))",
   "notice_read(uid int,event_key varchar(120),primary key(uid,event_key),foreign key(uid) references accounts(id) on delete cascade)",
 ];
-export function notices(rows, role, worker) {
+export function notices(rows, role, worker, now = today()) {
   const result = [];
-  const now = new Date().toISOString().slice(0, 10);
+  const docLimit = new Date(Date.parse(now) + 60 * 86400000)
+    .toISOString()
+    .slice(0, 10);
   const threshold = new Date(Date.now() + 90 * 86400000)
     .toISOString()
     .slice(0, 10);
@@ -15,7 +19,10 @@ export function notices(rows, role, worker) {
         id,
         title,
         date,
-        key: id + "-" + revision + "-" + section,
+        key:
+          kind === "Dokumenti"
+            ? "doc-" + id + "-" + d.Ističe
+            : id + "-" + revision + "-" + section,
       });
     if (
       kind === "Zadaci" &&
@@ -26,12 +33,24 @@ export function notices(rows, role, worker) {
     if (
       role === "Admin" &&
       d.Status === "Na čekanju" &&
-      ["Odsustva", "Radni sati"].includes(kind)
+      ["Odsustva", "Refundacije"].includes(kind)
     )
       add("Za odobrenje · " + (d.Vrsta || kind), d.Od || d.Datum);
     if (role === "Standard") continue;
-    if (kind === "Dokumenti" && d.Ističe && d.Ističe <= threshold)
-      add((d.Ističe < now ? "Istekao · " : "Ističe · ") + d.Naziv, d.Ističe);
+    if (kind === "Dokumenti" && d.Ističe && d.Ističe <= docLimit)
+      add(
+        (d.Ističe < now ? "Istekao · " : "Ističe · ") +
+          [
+            d.Naziv,
+            d.Tip,
+            rows.find(
+              (w) => w.kind === "Zaposleni" && String(w.id) === d.Radnik,
+            )?.d["Ime i prezime"] || d.Firma,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        d.Ističe,
+      );
     if (kind === "Inventar")
       for (const [i, k] of [
         "Istek registracije",

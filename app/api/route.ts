@@ -1,3 +1,6 @@
+import { desk, hoursAction } from "../../hours.mjs";
+import { balances, indexPay, validatePay } from "../../pay.mjs";
+import { invoice, invoiceNotices } from "../../invoices.mjs";
 import { notices } from "../../notices.mjs";
 import { eur } from "../currency";
 import { guardLeave } from "../leave";
@@ -114,6 +117,10 @@ export async function POST(req: NextRequest) {
       admin = u.role === "Admin",
       id = Number(get("id")),
       k = get("kind");
+    if (["submitHours", "reviewHours"].includes(action)) {
+      await hoursAction(q, u, check, get, action, id);
+      return NextResponse.json({});
+    }
     if (action === "password") {
       const before = get("current"),
         after = get("next");
@@ -155,7 +162,52 @@ export async function POST(req: NextRequest) {
       const worker = (
         await q("select worker from account_worker where uid=$1", [u.id])
       )[0]?.worker;
+      const staff =
+        u.role === "Standard"
+          ? await q("select d from records where kind='Zaposleni'")
+          : rows.filter((r) => r.kind === "Zaposleni");
+      for (const site of rows.filter((r) => r.kind === "Projekti"))
+        site.d._count = String(
+          staff.filter(
+            (w) => w.d.Status === "Aktivan" && w.d.Projekt === String(site.id),
+          ).length,
+        );
+      if (admin) balances(rows);
+      else
+        for (const r of rows)
+          if (r.kind === "Radni sati")
+            for (const key of ["_submit", "_at", "_review"]) delete r.d[key];
       const messages = notices(rows, u.role, worker);
+      const linked = (
+        await q(
+          "select worker from account_worker join accounts on uid=id where active",
+        )
+      ).map((x) => String(x.worker));
+      const source =
+        u.role === "Standard" && worker
+          ? [
+              ...rows,
+              ...(await q(
+                "select id,kind,d,revision from records where kind='Finansije'",
+              )),
+            ]
+          : rows;
+      const quick = await desk(q, u);
+      for (const item of quick?.queue || [])
+        messages.push({
+          id: item.id,
+          key: "hours-" + item.id,
+          kind: "Prijave",
+          date: item.date,
+          title:
+            "Odobrenje sati · " +
+            item.name +
+            " · " +
+            item.hours +
+            " h · " +
+            item.site,
+        });
+      messages.push(...invoiceNotices(source, u.role, worker, linked));
       if (action === "notice") {
         const key = get("key");
         const targets = messages.filter((m) => key === "*" || key === m.key);
@@ -212,7 +264,12 @@ export async function POST(req: NextRequest) {
       if (u.role === "Standard")
         for (const r of rows) {
           if (r.kind === "Projekti")
-            for (const n of ["Vrijednost EUR", "Plan EUR", "Naručilac"])
+            for (const n of [
+              "Vrijednost EUR",
+              "Plan EUR",
+              "Naručilac",
+              "Odgovorni",
+            ])
               delete r.d[n];
           if (r.d.Radnik)
             r.d.Radnik = (
@@ -225,6 +282,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         u,
         rows,
+        quick,
         messages: messages.map((m) => ({ ...m, seen: seen.has(m.key) })),
         audit: admin
           ? await q("select * from audit order by id desc limit 60")
@@ -252,7 +310,9 @@ export async function POST(req: NextRequest) {
     }
     if (action === "file" && allowed.includes("Dokumenti")) {
       const [r] = await q(
-        "select attachment,ext from records where id=$1 and kind='Dokumenti'",
+        admin
+          ? "select attachment,ext from records where id=$1 and kind in ('Dokumenti','Refundacije')"
+          : "select attachment,ext from records where id=$1 and kind='Dokumenti'",
         [id],
       );
       check(r?.ext);
@@ -273,8 +333,20 @@ export async function POST(req: NextRequest) {
         id >= 0,
     );
     await q("begin");
+    const payroll = ["Plate", "Refundacije"].includes(k);
+    if (payroll) check(action === "save", "Koristite storno.");
     let details = "";
-    if (["Oznake", "Odsustva", "Zaposleni"].includes(k))
+    if (
+      payroll ||
+      [
+        "Radni sati",
+        "Projekti",
+        "Postavke",
+        "Oznake",
+        "Odsustva",
+        "Zaposleni",
+      ].includes(k)
+    )
       await q("select pg_advisory_xact_lock(3478,12)");
     const previous =
       k === "Oznake" && id
@@ -304,6 +376,11 @@ export async function POST(req: NextRequest) {
     let result = id;
     if (action === "delete") {
       check(!account && id && get("confirm") === "DA");
+      if (k === "Radni sati")
+        check(
+          !(await q("select d from records where id=$1", [id]))[0].d._submit,
+          "Prijave radnika ostaju evidentirane.",
+        );
       await q("delete from records where id=$1", [id]);
     } else {
       const d: Record<string, string> = {};
@@ -416,6 +493,40 @@ export async function POST(req: NextRequest) {
       } else {
         if (k === "Odsustva" || k === "Zaposleni")
           await guardLeave(q, k, id, d, f);
+        if (k === "Projekti" && (d.Širina || d.Dužina)) {
+          for (const [field, max] of [
+            ["Širina", 90],
+            ["Dužina", 180],
+          ] as const) {
+            d[field] = d[field].replace(",", ".");
+            check(
+              /^-?\d{1,3}(\.\d{1,8})?$/.test(d[field]) &&
+                Math.abs(Number(d[field])) <= max,
+              "Upišite ispravnu geografsku širinu i dužinu.",
+            );
+          }
+        }
+        if (k === "Finansije") {
+          const result = invoice(d);
+          check(
+            result.paid <= result.total,
+            "Plaćeni iznos prelazi iznos stavke.",
+          );
+          check(
+            !d.Dospijeće || d.Dospijeće >= d.Datum,
+            "Dospijeće prethodi izdavanju.",
+          );
+          if (d.Faktura) {
+            check(result.total > 0, "Unesite pozitivan iznos fakture.");
+            if (d.Status === "Plaćeno") {
+              check(
+                !result.rest,
+                "Za status Plaćeno unesite puni iznos ili ostavite plaćeni iznos prazan.",
+              );
+              d["Plaćeno EUR"] = d["Iznos EUR"];
+            } else if (!result.rest) d.Status = "Plaćeno";
+          }
+        }
         if (k === "Zadaci") {
           const prior = id
             ? (await q("select d from records where id=$1", [id]))[0].d
@@ -562,11 +673,30 @@ export async function POST(req: NextRequest) {
           }
           d._history = JSON.stringify([...history]);
         }
+        if (k === "Radni sati" && id) {
+          const [{ d: old }] = await q("select d from records where id=$1", [
+            id,
+          ]);
+          if (old._submit) {
+            check(
+              old.Radnik === d.Radnik &&
+                old.Projekt === d.Projekt &&
+                d.Datum === old.Datum &&
+                d.Sati === old.Sati &&
+                d.Status === old.Status,
+              "Odluku donesite preko + Radni sati.",
+            );
+            for (const field of ["_submit", "_at", "_review"])
+              if (old[field]) d[field] = old[field];
+          }
+        }
+        if (payroll)
+          await validatePay(q, check, k, id, d, f.get("file"), u.login);
         const args = [
           d,
-          d.Radnik || null,
+          d.Radnik || d.Odgovorni || null,
           d.Projekt || null,
-          d.Naručilac || null,
+          d.Naručilac || d.Partner || null,
         ];
         if (id)
           await q(
@@ -612,7 +742,12 @@ export async function POST(req: NextRequest) {
             ]);
         }
         const file = f.get("file");
-        if (k === "Dokumenti" && file instanceof File && file.size) {
+        if (!id && k === "Plate") await indexPay(q, result, k, d, null);
+        if (
+          (k === "Dokumenti" || k === "Refundacije") &&
+          file instanceof File &&
+          file.size
+        ) {
           const buf = Buffer.from(await file.arrayBuffer()),
             ext = file.name.split(".").pop()?.toLowerCase() || "";
           const sig: Record<string, string> = {
@@ -638,6 +773,7 @@ export async function POST(req: NextRequest) {
             );
             await image.resize(8, 8).toBuffer();
           }
+          if (k === "Refundacije") await indexPay(q, result, k, d, buf);
           await q("update records set attachment=$1,ext=$2 where id=$3", [
             buf,
             ext,
@@ -663,7 +799,7 @@ export async function POST(req: NextRequest) {
       e.code === "23503"
         ? "Zapis ima povezane evidencije."
         : e.code === "23505"
-          ? "Naziv, šifra, serijski broj, registracija ili VIN već postoji."
+          ? "Račun, mjesečna isplata, naziv, šifra, serijski broj, registracija ili VIN već postoji."
           : e.message.startsWith("!")
             ? e.message.slice(1)
             : "Provjerite podatke i vezu s bazom.",

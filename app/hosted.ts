@@ -1,3 +1,6 @@
+import { payDemo } from "../pay.mjs";
+import { mapDemo } from "../map-demo.mjs";
+import { invoiceDemo } from "../invoices.mjs";
 import { taskDemo } from "../task-demo.mjs";
 import { noticeTables } from "../notices.mjs";
 import { leaveDemo } from "../leave-demo.mjs";
@@ -123,6 +126,9 @@ async function initialize() {
     await migrateDocs(db);
     await leaveDemo(db);
     await taskDemo(db);
+    await invoiceDemo(db);
+    await mapDemo(db);
+    await payDemo(db);
     await c.commit();
   } catch (e) {
     await c.rollback();

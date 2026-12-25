@@ -19,7 +19,8 @@ try {
     for (const width of [320, 360, 390, 430, 768, 1440]) {
       await p.setViewportSize({ width, height: 800 });
       for (const name of names) {
-        if (width <= 900) await p.locator(".bar [aria-controls=modules]").click();
+        if (width <= 900)
+          await p.locator(".bar [aria-controls=modules]").click();
         await p
           .locator("nav button:not(.group)")
           .filter({ hasText: name })

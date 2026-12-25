@@ -1,4 +1,6 @@
 ﻿"use client";
+import { ProjectMap } from "./map";
+import { invoice } from "../invoices.mjs";
 import { TaskStats, duration, stamp } from "./tasks";
 import { AssetBadge } from "./badge";
 import { eur } from "./currency";
@@ -11,7 +13,9 @@ import { Charts, Menu, Icon } from "./charts";
 import { Avatar, Employee } from "./employee";
 import { useEffect, useState } from "react";
 import { statusKeys, fields, visible, links, Row } from "./schema";
+import { Quick, Desk } from "./quick";
 type State = {
+  quick: Desk | null;
   messages: Notice[];
   rows: Row[];
   u: { id: number; login: string; role: string };
@@ -27,9 +31,13 @@ const money = (n: number) => eur(n / 100);
 const first = (r: Row) => r.d[fields(r.kind)[0].name] || "";
 const brand = <img className="brand" alt="AD Proming" src="/ad-proming.png" />;
 export default function Page() {
+  const [bills, billMode] = useState(false),
+    [paid, payment] = useState("");
   const [focus, focusOn] = useState(0);
   const [docFilters, setDocs] = useState<Record<string, string>>({});
   const [tab, setTab] = useState("Vozila");
+  const [target, choose] = useState(0);
+  const [quick, setQuick] = useState(false);
   const [printing, printId] = useState<number | null>(null);
   const [person, selectPerson] = useState(0);
   const [drawer, toggle] = useState(false);
@@ -42,7 +50,10 @@ export default function Page() {
     [busy, lock] = useState(false),
     [status, filter] = useState("");
   function nav(m: string) {
+    setQuick(false);
     changePassword(false);
+    billMode(false);
+    payment("");
     focusOn(0);
     setDocs({});
     selectPerson(0);
@@ -167,13 +178,22 @@ export default function Page() {
         await send("notice", f);
       }}
       visit={(n) => {
+        if (n.kind === "Prijave") {
+          choose(n.id);
+          msg("");
+          setQuick(true);
+          return;
+        }
         nav(n.kind);
         const r = rows.find((x) => x.kind === n.kind && x.id === n.id);
         if (!r) return;
         if (n.kind === "Inventar") {
           setTab(r.d.Grupa);
           selectPerson(r.id);
-        } else focusOn(n.id);
+        } else {
+          if (n.kind === "Finansije") billMode(true);
+          focusOn(n.id);
+        }
       }}
     />
   );
@@ -196,6 +216,13 @@ export default function Page() {
             ) / 100,
           )
         : "—";
+    if (r.kind === "Finansije" && r.d.Faktura) {
+      const x = invoice(r.d);
+      if (n === "Plaćeno EUR") return String(x.paid / 100);
+      if (n === "Ostatak EUR") return String(x.rest / 100);
+      if (n === "Plaćanje") return x.status;
+      if (n === "Dana od izdavanja") return String(x.days);
+    }
     if (r.kind === "Zadaci") {
       if (n === "Dodijeljeno") return stamp(r.d._assigned);
       if (n === "Završeno")
@@ -268,51 +295,76 @@ export default function Page() {
       ? reports
       : all(k).filter((r) => k !== "Inventar" || r.d.Grupa === tab);
   const cols =
-    k === report
+    k === "Finansije" && bills
       ? [
-          "Grupa",
-          "Naziv",
-          "Sati",
-          "Odobreno",
-          "Prihod EUR",
-          "Trošak EUR",
-          "Razlika EUR",
-          "Vrijednost EUR",
-          "Plan EUR",
+          "Faktura",
+          "Projekt",
+          "Partner",
+          "Datum",
+          "Dospijeće",
+          "Dana od izdavanja",
+          "Tip",
+          "Iznos EUR",
+          "Plaćeno EUR",
+          "Ostatak EUR",
+          "Plaćanje",
+          "Opis",
         ]
-      : fields(k)
-          .map((f) => f.name)
-          .filter(
-            (n) =>
-              n !== "Lozinka" &&
-              (k !== "Inventar" ||
-                [
-                  "Predmet",
-                  "Oznaka",
-                  "Registracija",
-                  "Serijski broj",
-                  ...(admin ? ["Nabavna cijena EUR"] : []),
-                  "Radnik",
-                  "Projekt",
-                  "Povrat",
-                  "Status",
-                  "Stanje",
-                  "Sljedeći servis",
-                  "Kalibracija",
-                ].includes(n)) &&
-              (k !== "Zaposleni" ||
-                ["Ime i prezime", "Projekt", "Pozicija", "Status"].includes(
-                  n,
-                )) &&
-              (!limited ||
-                !["Vrijednost EUR", "Plan EUR", "Naručilac"].includes(n)),
-          );
+      : k === report
+        ? [
+            "Grupa",
+            "Naziv",
+            "Sati",
+            "Odobreno",
+            "Prihod EUR",
+            "Trošak EUR",
+            "Razlika EUR",
+            "Vrijednost EUR",
+            "Plan EUR",
+          ]
+        : fields(k)
+            .map((f) => f.name)
+            .filter(
+              (n) =>
+                n !== "Lozinka" &&
+                (k !== "Inventar" ||
+                  [
+                    "Predmet",
+                    "Oznaka",
+                    "Registracija",
+                    "Serijski broj",
+                    ...(admin ? ["Nabavna cijena EUR"] : []),
+                    "Radnik",
+                    "Projekt",
+                    "Povrat",
+                    "Status",
+                    "Stanje",
+                    "Sljedeći servis",
+                    "Kalibracija",
+                  ].includes(n)) &&
+                (k !== "Zaposleni" ||
+                  ["Ime i prezime", "Projekt", "Pozicija", "Status"].includes(
+                    n,
+                  )) &&
+                (!limited ||
+                  ![
+                    "Vrijednost EUR",
+                    "Plan EUR",
+                    "Naručilac",
+                    "Odgovorni",
+                  ].includes(n)),
+            );
   if (k === "Zadaci") cols.push("Dodijeljeno", "Završeno", "Proteklo");
+  if (k === "Plate")
+    cols.push("Refundacije EUR", "Ukupno EUR", "Ostatak EUR", "Isplata");
   if (k === "Odsustva") cols.push("Sati");
   if (k === "Dokumenti") cols.splice(2, 0, "Važenje");
   const list = records.filter(
     (r) =>
       (!focus || focus === r.id) &&
+      (!bills ||
+        k !== "Finansije" ||
+        (!!r.d.Faktura && (!paid || paid === invoice(r.d).status))) &&
       (k !== "Dokumenti" || matches(r, docFilters)) &&
       (!status || status === r.d.Status) &&
       cols.some((n) => show(r, n).toLowerCase().includes(query.toLowerCase())),
@@ -345,6 +397,7 @@ export default function Page() {
       "DEMO-" + k + ".csv",
     );
   }
+  const overdue = finance.filter((r) => r.d.Faktura && invoice(r.d).late);
   const upcoming = [
     ...all("Inventar").flatMap((r) =>
       deadlines
@@ -392,7 +445,11 @@ export default function Page() {
         >
           ☰ Meni
         </button>
-        {brand}
+        <img
+          className="brand outlineLogo"
+          src="/outline.png"
+          alt="AD Proming"
+        />
         <small>DEMO</small>
         {bell}
       </div>
@@ -407,11 +464,47 @@ export default function Page() {
         <button className="close" onClick={() => toggle(false)}>
           Zatvori ×
         </button>
-        {brand}
+        <img
+          className="brand outlineLogo"
+          src="/outline.png"
+          alt="AD Proming"
+        />
         <small>DEMO · TESTNI PODACI</small>
         <Menu menu={menu} current={k} nav={nav} />
       </aside>
       <main>
+        {s.quick && (
+          <>
+            <button
+              className="plusHours"
+              aria-label="Unos i odobrenje sati"
+              onClick={() => {
+                choose(0);
+                msg("");
+                setQuick(true);
+              }}
+            >
+              +
+            </button>
+            {quick && (
+              <Quick
+                desk={{
+                  ...s.quick,
+                  queue: [...s.quick.queue].sort(
+                    (a, b) => Number(b.id === target) - Number(a.id === target),
+                  ),
+                }}
+                err={err}
+                send={send}
+                busy={busy}
+                close={() => {
+                  setQuick(false);
+                  msg("");
+                }}
+              />
+            )}
+          </>
+        )}
         <header>
           <div>
             <small>AD PROMING / ERP</small>
@@ -578,6 +671,84 @@ export default function Page() {
         ) : (
           <>
             <article>
+              {k === "Projekti" && (
+                <ProjectMap sites={list} show={show} open={printId} />
+              )}
+              {admin && ["Finansije", "Plate", "Refundacije"].includes(k) && (
+                <div>
+                  {["Finansije", "Plate", "Refundacije"].map((m) => (
+                    <button
+                      key={m}
+                      className={k === m ? "" : "soft"}
+                      onClick={() => nav(m)}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {k === "Finansije" && (
+                <>
+                  <div className="tabs">
+                    <button
+                      className={bills ? "soft" : ""}
+                      onClick={() => nav(k)}
+                    >
+                      Promet
+                    </button>
+                    <button
+                      className={bills ? "" : "soft"}
+                      onClick={() => {
+                        nav(k);
+                        billMode(true);
+                      }}
+                    >
+                      Fakture
+                    </button>
+                  </div>
+                  <div className="invoiceAlert">
+                    <b>
+                      {overdue.length} · Neplaćene fakture starije od 30 dana
+                    </b>
+                    <p>
+                      Za preostali iznos nakon 30 dana šalje se obavijest u
+                      aplikaciji povezanom odgovornom korisniku projekta.
+                    </p>
+                    {admin &&
+                      s.messages
+                        .filter(
+                          (m) =>
+                            m.key.startsWith("invoice-") &&
+                            m.title.includes("nema povezan"),
+                        )
+                        .map((m) => <div key={m.key}>{m.title}</div>)}
+                  </div>
+                  {bills && (
+                    <>
+                      <label>
+                        Plaćanje
+                        <select
+                          value={paid}
+                          onChange={(e) => payment(e.target.value)}
+                        >
+                          <option value="">Sve</option>
+                          {["Neplaćeno", "Djelimično plaćeno", "Plaćeno"].map(
+                            (t) => (
+                              <option key={t}>{t}</option>
+                            ),
+                          )}
+                        </select>
+                      </label>
+                      <p>
+                        Fakturisano {money(sum(list, "Iznos EUR"))} · Plaćeno{" "}
+                        {money(list.reduce((a, r) => a + invoice(r.d).paid, 0))}{" "}
+                        · Ostatak{" "}
+                        {money(list.reduce((a, r) => a + invoice(r.d).rest, 0))}
+                      </p>
+                    </>
+                  )}
+                </>
+              )}
               {focus !== 0 && (
                 <button onClick={() => focusOn(0)}>Prikaži sve</button>
               )}
@@ -734,7 +905,9 @@ export default function Page() {
                             : n}
                         </th>
                       ))}
-                      {k === "Dokumenti" && <th>Prilog</th>}
+                      {["Dokumenti", "Refundacije"].includes(k) && (
+                        <th>Prilog</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -742,26 +915,43 @@ export default function Page() {
                       <tr key={r.id}>
                         {admin && k !== report && (
                           <td>
-                            {(k !== "Postavke" || r.id !== u.id) && (
+                            {r.d._submit ? (
                               <button
                                 className="soft"
                                 onClick={() => {
-                                  msg("");
-                                  open(r);
+                                  choose(r.id);
+                                  setQuick(true);
                                 }}
                               >
-                                Uredi
+                                {r.d.Status === "Na čekanju"
+                                  ? "Pregledaj"
+                                  : "Prijave"}
                               </button>
+                            ) : (
+                              (k !== "Postavke" || r.id !== u.id) && (
+                                <button
+                                  className="soft"
+                                  onClick={() => {
+                                    msg("");
+                                    open(r);
+                                  }}
+                                >
+                                  Uredi
+                                </button>
+                              )
                             )}
-                            {k !== "Postavke" && (
-                              <button
-                                disabled={busy}
-                                className="remove"
-                                onClick={() => send("delete", undefined, r)}
-                              >
-                                Obriši
-                              </button>
-                            )}
+                            {!r.d._submit &&
+                              !["Postavke", "Plate", "Refundacije"].includes(
+                                k,
+                              ) && (
+                                <button
+                                  disabled={busy}
+                                  className="remove"
+                                  onClick={() => send("delete", undefined, r)}
+                                >
+                                  Obriši
+                                </button>
+                              )}
                           </td>
                         )}
                         {cols.map((n) => (
@@ -824,13 +1014,13 @@ export default function Page() {
                                 <em>{show(r, n)}</em>
                               )
                             ) : n.endsWith("EUR") ? (
-                              eur(r.d[n])
+                              eur(show(r, n))
                             ) : (
                               show(r, n) || "—"
                             )}
                           </td>
                         ))}
-                        {k === "Dokumenti" && (
+                        {["Dokumenti", "Refundacije"].includes(k) && (
                           <td>
                             {r.ext && (
                               <button
@@ -966,12 +1156,22 @@ export default function Page() {
                   }
                   const props = {
                     name,
-                    required,
-                    defaultValue: edit.d[name] || "",
+                    required:
+                      required ||
+                      (k === "Finansije" && bills && name === "Faktura"),
+                    defaultValue:
+                      edit.d[name] ||
+                      (k === "Finansije" && name === "Status"
+                        ? "Na čekanju"
+                        : ""),
                   };
                   return (
                     <label key={name}>
-                      {name}
+                      {k === "Finansije" && name === "Datum"
+                        ? "Datum izdavanja / stavke"
+                        : k === "Finansije" && name === "Plaćeno EUR"
+                          ? "Plaćeno EUR (za djelimičnu uplatu izaberite Na čekanju ili Dospjelo)"
+                          : name}
                       {required ? " *" : ""}
                       {type.startsWith("@") ? (
                         <select {...props}>
@@ -1019,13 +1219,14 @@ export default function Page() {
                     )}
                   </>
                 )}
-                {k === "Dokumenti" && (
+                {(k === "Dokumenti" || (k === "Refundacije" && !edit.id)) && (
                   <label>
                     Prilog do 5 MB
                     <input
                       type="file"
                       accept=".jpg,.jpeg,.png,.pdf"
                       name="file"
+                      required={k === "Refundacije"}
                     />
                   </label>
                 )}

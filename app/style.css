@@ -1140,7 +1140,7 @@ body:has(.printing) {
   color: #1e5185;
 }
 .bar .alerts .fresh button.line {
-  background: #eaf2fa;
+  background: transparent;
 }
 .stats button:last-child {
   border-color: #dbe5ee;
@@ -1177,4 +1177,140 @@ body:has(.printing) {
 }
 .board em {
   white-space: normal;
+}
+.invoiceAlert {
+  background: #fff6d8;
+  border-left: 4px solid #e7a825;
+  padding: 14px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.map {
+  margin-bottom: 24px;
+}
+.geo {
+  position: relative;
+  background: #bcdbf2;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #adc7dc;
+}
+.geo svg {
+  display: block;
+  width: 100%;
+}
+.geo button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #b21419;
+  color: white;
+  box-shadow: 0 0 0 2px white;
+  padding: 0;
+}
+.geo button:hover {
+  z-index: 1;
+}
+.geo button:focus {
+  z-index: 1;
+}
+.geo button {
+  width: 44px;
+  height: 44px;
+}
+.brand.outlineLogo {
+  aspect-ratio: 1079/199;
+  background: transparent;
+  border-radius: 0;
+  object-fit: contain;
+}
+aside .outlineLogo {
+  margin: 14px auto 20px;
+}
+.plusHours {
+  position: fixed;
+  right: 18px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 5;
+  border-radius: 50%;
+  font-size: 30px;
+  width: 56px;
+  height: 56px;
+  background: #b21419;
+  color: white;
+  box-shadow: 0 5px 16px #14395e38;
+}
+.shell main {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+.alerts form section {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  border: 1px solid #dae4ef;
+  background: white;
+  border-radius: 14px;
+  padding: 10px 14px 4px 30px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.alerts form section:before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 20px;
+  background: #afbdc9;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.alerts form section.fresh:before {
+  background: #ba1824;
+}
+.shell .alerts form section button:is(.line, .soft) {
+  background: transparent;
+  color: #164876;
+  display: grid;
+  justify-items: start;
+  text-align: left;
+  padding: 5px 0;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+  border: 0;
+  line-height: 1.45;
+}
+.shell .alerts form section button.soft {
+  font-size: 13px;
+  color: #205c94;
+  justify-self: start;
+  width: auto;
+  align-items: center;
+}
+.shell .alerts section button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  outline-offset: 2px;
+}
+.alerts form section span,
+.alerts time {
+  color: #536778;
+  font-weight: 400;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.alerts time {
+  font-size: 12px;
+}
+@media print {
+  .plusHours {
+    display: none;
+  }
+}
+
+.shell .bar .alerts form section.fresh button.line {
+  background: transparent;
 }

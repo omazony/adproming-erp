@@ -23,6 +23,8 @@ const icons: Record<string, typeof Users> = {
   Projekti: Building2,
   Partneri: Handshake,
   "Radni sati": Clock3,
+  Plate: Wallet,
+  Refundacije: Wallet,
   Finansije: Wallet,
   Dokumenti: Files,
   Odsustva: CalendarDays,
@@ -48,7 +50,15 @@ export function Menu({
 }) {
   const groups = {
     Pregled: ["Kontrolna ploča", "Izvještaji"],
-    Poslovanje: ["Projekti", "Partneri", "Zadaci", "Finansije", "Inventar"],
+    Poslovanje: [
+      "Projekti",
+      "Partneri",
+      "Zadaci",
+      "Finansije",
+      "Plate",
+      "Refundacije",
+      "Inventar",
+    ],
     "Tim i evidencije": [
       "Zaposleni",
       "Radni sati",

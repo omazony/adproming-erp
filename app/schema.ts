@@ -9,13 +9,17 @@ export const modules: Record<string, string> = {
   Zaposleni:
     "Ime i prezime*;Pozicija*;E-mail:email;Telefon;Projekt:@Projekti;Zaposlen od*:date;Status:Aktivan|Neaktivan;Napomena;Osnovna mjesečna plata EUR:number;Satnica EUR:number",
   Projekti:
-    "Naziv*;Naručilac*:@Partneri;Mjesto*;Država*;Voditelj;Početak*:date;Završetak:date;Vrijednost EUR*:number;Plan EUR*:number;Status:Aktivan|U pripremi|Završen|Obustavljen;Opis",
+    "Naziv*;Naručilac*:@Partneri;Mjesto*;Država*;Širina;Dužina;Voditelj;Odgovorni:@Zaposleni;Početak*:date;Završetak:date;Vrijednost EUR*:number;Plan EUR*:number;Status:Aktivan|U pripremi|Završen|Obustavljen;Opis",
   Partneri:
     "Naziv*;Tip:Naručilac|Dobavljač|Kooperant|Ostalo;Kontakt;Država;E-mail:email;Telefon;Status:Aktivan|Neaktivan;Napomena",
   "Radni sati":
     "Datum*:date;Radnik*:@Zaposleni;Projekt*:@Projekti;Sati*:number;Vrsta:Redovni|Prekovremeni|Noćni|Vikend;Status:Na čekanju|Odobreno|Odbijeno;Opis",
+  Plate:
+    "Mjesec*:month;Radnik*:@Zaposleni;Dogovoreno EUR*:number;Isplaćeno EUR*:number;Datum isplate:date;Status:Aktivno|Stornirano;Napomena",
+  Refundacije:
+    "Mjesec*:month;Radnik*:@Zaposleni;Datum*:date;Projekt:@Projekti;Iznos EUR*:number;Opis*;Status:Na čekanju|Odobreno|Odbijeno|Stornirano",
   Finansije:
-    "Datum*:date;Projekt*:@Projekti;Tip:Prihod|Trošak;Iznos EUR*:number;Status:Plaćeno|Na čekanju|Dospjelo;Faktura;Opis",
+    "Datum*:date;Projekt*:@Projekti;Tip:Prihod|Trošak;Iznos EUR*:number;Status:Plaćeno|Na čekanju|Dospjelo;Faktura;Partner:@Partneri;Dospijeće:date;Plaćeno EUR:number;Opis",
   Dokumenti:
     "Naziv*;Tip:Ugovor|Radna viza|Radna dozvola|Certifikat|A1|ZKO3|Boravišna dozvola|Enotna dozvola (Slovenija)|Viza|Aneks|Pasoš|Lična karta|Identifikacijski dokument|Potvrda o upućivanju|Stručna potvrda|Sigurnosna potvrda|Ostalo;Radnik:@Zaposleni;Projekt:@Projekti;Broj dokumenta;Država izdavanja;Firma;Izdano*:date;Ističe:date;Status:Važeći|U pripremi|Istekao;Opis",
   Odsustva:
@@ -42,6 +46,8 @@ export function fields(k: string) {
 }
 export const links: Record<string, string> = {
   Radnik: "Zaposleni",
+  Odgovorni: "Zaposleni",
+  Partner: "Partneri",
   Projekt: "Projekti",
   Naručilac: "Partneri",
 };
@@ -50,7 +56,7 @@ export const visible = (role: string) =>
     (k) =>
       role === "Admin" ||
       (role === "Pregled"
-        ? !["Postavke", "Oznake"].includes(k)
+        ? !["Postavke", "Oznake", "Plate", "Refundacije"].includes(k)
         : ["Projekti", "Zadaci"].includes(k)),
   );
 

@@ -1,3 +1,4 @@
+import { invoice } from "../invoices.mjs";
 import { TaskStats } from "./tasks";
 import { eur } from "./currency";
 import { LeaveBalance } from "./leave-ui";
@@ -49,7 +50,9 @@ export function PrintReport({
     );
   const name = (r: Row) => r.d[worker ? "Ime i prezime" : "Naziv"];
   const assigned = (r: Row) =>
-    all("Zaposleni").filter((w) => w.d.Projekt === String(r.id));
+    all("Zaposleni").filter(
+      (w) => w.d.Status === "Aktivan" && w.d.Projekt === String(r.id),
+    );
   const title = key
     ? worker
       ? "Karton zaposlenog"
@@ -254,6 +257,24 @@ export function PrintReport({
                       {eur(r.d["Satnica EUR"])}
                     </p>
                   )}
+                  {pay &&
+                    admin &&
+                    all("Plate")
+                      .filter(
+                        (x) =>
+                          x.d.Radnik === String(r.id) &&
+                          (!from || x.d.Mjesec >= from.slice(0, 7)) &&
+                          (!to || x.d.Mjesec <= to.slice(0, 7)),
+                      )
+                      .map((x) => (
+                        <p key={x.id}>
+                          {x.d.Mjesec} · {x.d.Isplata} · Dogovoreno{" "}
+                          {eur(x.d["Dogovoreno EUR"])} · Refundacije{" "}
+                          {eur(x.d["Refundacije EUR"])} · Isplaćeno{" "}
+                          {eur(x.d["Isplaćeno EUR"])} · Ostatak{" "}
+                          {eur(x.d["Ostatak EUR"])}
+                        </p>
+                      ))}
                   {docs && !limited && (
                     <>
                       <h3>Dokumenti i rokovi</h3>
@@ -274,7 +295,7 @@ export function PrintReport({
               ) : (
                 <>
                   <h3>
-                    {r.d.Mjesto} · {r.d.Država}
+                    {r.d.Mjesto} · {r.d.Država} · Raspoređeni {r.d._count}
                   </h3>
                   <p>
                     Voditelj · {r.d.Voditelj || "—"} · Početak {r.d.Početak}
@@ -314,6 +335,20 @@ export function PrintReport({
           ))}
         {canFinance && (
           <>
+            <h3>Fakture</h3>
+            {table(
+              ["Faktura", "Izdano", "Dospijeće", "Dana", "Plaćeno", "Ostatak"],
+              money
+                .filter((r) => r.d.Faktura)
+                .map((r) => [
+                  r.d.Faktura,
+                  r.d.Datum,
+                  r.d.Dospijeće,
+                  String(invoice(r.d).days),
+                  eur(invoice(r.d).paid / 100),
+                  eur(invoice(r.d).rest / 100),
+                ]),
+            )}
             <h3>Finansije u EUR</h3>
             {table(
               ["Projekt", "Ugovoreno", "Plan troškova", "Prihod", "Trošak"],

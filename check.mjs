@@ -112,6 +112,7 @@ try {
   const { rows } = await (await api(m, { action: "load" })).json();
   for (const kind of new Set(rows.map((x) => x.kind))) {
     if (["Postavke", "Oznake"].includes(kind)) continue;
+    if (["Plate", "Refundacije"].includes(kind)) continue;
     const row = rows.find((x) => x.kind === kind);
     const data = { action: "save", kind, ...row.d };
     if (kind === "Odsustva") Object.assign(data, { Status: "Odbijeno" });

@@ -1,3 +1,4 @@
+import { eur as euro } from "./currency";
 import { TaskStats } from "./tasks";
 import { AssetBadge } from "./badge";
 import { eur } from "./currency";
@@ -103,6 +104,27 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
             ))}
         </div>
         <LeaveBalance worker={row} rows={rows} />
+        {[...linked("Plate"), ...linked("Refundacije")].map((r) => (
+          <section key={r.id}>
+            <h3>
+              {r.kind} · {r.d.Mjesec}
+            </h3>
+            {r.kind === "Plate" ? (
+              <p>
+                Dogovoreno {euro(r.d["Dogovoreno EUR"])} · Refundacije{" "}
+                {euro(r.d["Refundacije EUR"])} · Ukupno{" "}
+                {euro(r.d["Ukupno EUR"])} · Isplaćeno{" "}
+                {euro(r.d["Isplaćeno EUR"])} {r.d["Datum isplate"]} · Ostatak{" "}
+                {euro(r.d["Ostatak EUR"])} · {r.d.Isplata}
+              </p>
+            ) : (
+              <p>
+                {r.d.Opis} · {euro(r.d["Iznos EUR"])} · {r.d.Status}{" "}
+                <button onClick={() => file(r)}>Račun</button>
+              </p>
+            )}
+          </section>
+        ))}
         <h3>Prethodna gradilišta</h3>
         {[...prior].join(" · ") || "Nema prethodnih angažmana."}
       </article>
