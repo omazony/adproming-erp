@@ -1,0 +1,329 @@
+﻿import { useState } from "react";
+import { createPortal } from "react-dom";
+import type { Row } from "./schema";
+type Props = {
+  rows: Row[];
+  kind: string;
+  id?: number;
+  admin: boolean;
+  limited: boolean;
+  show: (r: Row, n: string) => string;
+  close: () => void;
+};
+export function PrintReport({
+  rows,
+  kind,
+  id,
+  admin,
+  limited,
+  show,
+  close,
+}: Props) {
+  const [group, setGroup] = useState(
+      kind === "Zaposleni" ? "Zaposleni" : "Projekti",
+    ),
+    [key, choose] = useState(id || 0),
+    [from, start] = useState(""),
+    [to, end] = useState(""),
+    [pay, wages] = useState(false),
+    [docs, documents] = useState(false),
+    [finance, amounts] = useState(false);
+  const worker = group === "Zaposleni",
+    ref = worker ? "Radnik" : "Projekt";
+  const all = (k: string) => rows.filter((r) => r.kind === k);
+  const options = all(group),
+    items = options.filter((r) => !key || r.id === key);
+  const relevant = (r: Row) => items.some((x) => String(x.id) === r.d[ref]);
+  const inDate = (r: Row) =>
+    (!from || r.d.Datum >= from) && (!to || r.d.Datum <= to);
+  const hours = all("Radni sati").filter(relevant).filter(inDate);
+  const money = all("Finansije").filter(relevant).filter(inDate);
+  const sum = (list: Row[], n = "Sati") =>
+    new Intl.NumberFormat("de-DE").format(
+      list.reduce((s, r) => s + Math.round(Number(r.d[n] || 0) * 100), 0) / 100,
+    );
+  const name = (r: Row) => r.d[worker ? "Ime i prezime" : "Naziv"];
+  const assigned = (r: Row) =>
+    all("Zaposleni").filter((w) => w.d.Projekt === String(r.id));
+  const title = key
+    ? worker
+      ? "Karton zaposlenog"
+      : "Pregled projekta"
+    : worker
+      ? "Svi zaposleni"
+      : "Svi projekti";
+  const canFinance = !worker && !limited && finance;
+  const allowedHours = !limited;
+  const table = (headers: string[], lines: string[][]) => (
+    <table>
+      <thead>
+        <tr>
+          {headers.map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line, i) => (
+          <tr key={i}>
+            {line.map((cell, j) => (
+              <td key={j}>{cell || "—"}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  const totals = (rs: Row[]) =>
+    ["Prihod", "Trošak"].map((t) =>
+      sum(
+        rs.filter((r) => r.d.Tip === t),
+        "Iznos EUR",
+      ),
+    );
+  return createPortal(
+    <div className="printing" role="dialog" aria-label="Priprema ispisa">
+      <section className="tools">
+        <header>
+          <h2>PDF / Štampaj</h2>
+          <button className="soft" onClick={close}>
+            Zatvori
+          </button>
+        </header>
+        <div className="grid">
+          <label>
+            Izvještaj
+            <select
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value);
+                choose(0);
+                wages(false);
+                documents(false);
+                amounts(false);
+              }}
+            >
+              <option>Projekti</option>
+              {!limited && <option>Zaposleni</option>}
+            </select>
+          </label>
+          <label>
+            Odabir
+            <select
+              value={key}
+              onChange={(e) => {
+                choose(+e.target.value);
+                wages(false);
+                documents(false);
+              }}
+            >
+              <option value={0}>Svi</option>
+              {options.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {name(r)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {allowedHours && (
+            <>
+              <label>
+                Od
+                <input
+                  type="date"
+                  value={from}
+                  onChange={(e) => start(e.target.value)}
+                />
+              </label>
+              <label>
+                Do
+                <input
+                  type="date"
+                  value={to}
+                  onChange={(e) => end(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+        </div>
+        {worker && !!key && admin && (
+          <label className="tick">
+            <input
+              type="checkbox"
+              checked={pay}
+              onChange={(e) => wages(e.target.checked)}
+            />
+            Plata i satnica
+          </label>
+        )}
+        {worker && !!key && !limited && (
+          <label className="tick">
+            <input
+              type="checkbox"
+              checked={docs}
+              onChange={(e) => documents(e.target.checked)}
+            />
+            Dokumenti i rokovi
+          </label>
+        )}
+        {!worker && !limited && (
+          <label className="tick">
+            <input
+              type="checkbox"
+              checked={finance}
+              onChange={(e) => amounts(e.target.checked)}
+            />
+            Finansije
+          </label>
+        )}
+        {from && to && from > to ? (
+          <p>Provjerite datume.</p>
+        ) : (
+          <button className="printNow" onClick={() => window.print()}>
+            Štampaj / Sačuvaj PDF
+          </button>
+        )}
+      </section>
+      <div className="paper">
+        <div className="mast">
+          AD Proming · DEMO <span>{new Date().toLocaleDateString("bs")}</span>
+        </div>
+        <h1>{title}</h1>
+        {allowedHours && (
+          <p>
+            Period evidencije · {from || "Od početka"} —{" "}
+            {to || "bez završnog datuma"}
+          </p>
+        )}
+        <h3>
+          {group} · {items.length}
+          {allowedHours &&
+            "  /  Ukupno " +
+              sum(hours) +
+              " h  /  Odobreno " +
+              sum(hours.filter((r) => r.d.Status === "Odobreno")) +
+              " h"}
+        </h3>
+        {table(
+          [
+            worker ? "Zaposleni" : "Projekt",
+            "Status",
+            ...(worker
+              ? ["Trenutno gradilište"]
+              : ["Planirani kraj", ...(limited ? [] : ["Radnici"])]),
+            ...(allowedHours ? ["Sati"] : []),
+          ],
+          items.map((r) => [
+            name(r),
+            show(r, "Status"),
+            ...(worker
+              ? [show(r, "Projekt")]
+              : [
+                  r.d["Završetak"],
+                  ...(limited ? [] : [String(assigned(r).length)]),
+                ]),
+            ...(allowedHours
+              ? [sum(hours.filter((h) => h.d[ref] === String(r.id)))]
+              : []),
+          ]),
+        )}
+        {key !== 0 &&
+          items.map((r) => (
+            <section key={r.id}>
+              {worker ? (
+                <>
+                  <h3>
+                    {r.d.Pozicija} · Zaposlen od {r.d["Zaposlen od"]}
+                  </h3>
+                  {pay && admin && (
+                    <p>
+                      Osnovna mjesečna plata{" "}
+                      {r.d["Osnovna mjesečna plata EUR"] || "—"} EUR · Satnica{" "}
+                      {r.d["Satnica EUR"] || "—"} EUR
+                    </p>
+                  )}
+                  {docs && !limited && (
+                    <>
+                      <h3>Dokumenti i rokovi</h3>
+                      {table(
+                        ["Naziv", "Tip", "Ističe", "Status"],
+                        all("Dokumenti")
+                          .filter(relevant)
+                          .map((x) => [
+                            x.d.Naziv,
+                            x.d.Tip,
+                            x.d.Ističe,
+                            show(x, "Status"),
+                          ]),
+                      )}
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <h3>
+                    {r.d.Mjesto} · {r.d.Država}
+                  </h3>
+                  <p>
+                    Voditelj · {r.d.Voditelj || "—"} · Početak {r.d.Početak}
+                  </p>
+                  {!limited && (
+                    <p>
+                      Trenutno dodijeljeni ·{" "}
+                      {assigned(r)
+                        .map((w) => w.d["Ime i prezime"])
+                        .join(", ") || "—"}
+                    </p>
+                  )}
+                </>
+              )}
+              {allowedHours && (
+                <>
+                  <h3>Radni sati po periodu</h3>
+                  {table(
+                    [
+                      "Datum",
+                      worker ? "Projekt" : "Radnik",
+                      "Vrsta",
+                      "Sati",
+                      "Status",
+                    ],
+                    hours.map((x) => [
+                      x.d.Datum,
+                      show(x, worker ? "Projekt" : "Radnik"),
+                      x.d.Vrsta,
+                      x.d.Sati,
+                      show(x, "Status"),
+                    ]),
+                  )}
+                </>
+              )}
+            </section>
+          ))}
+        {canFinance && (
+          <>
+            <h3>Finansije u EUR</h3>
+            {table(
+              ["Projekt", "Ugovoreno", "Plan troškova", "Prihod", "Trošak"],
+              [
+                ...items.map((r) => [
+                  name(r),
+                  r.d["Vrijednost EUR"],
+                  r.d["Plan EUR"],
+                  ...totals(money.filter((m) => m.d.Projekt === String(r.id))),
+                ]),
+                [
+                  "Ukupno",
+                  sum(items, "Vrijednost EUR"),
+                  sum(items, "Plan EUR"),
+                  ...totals(money),
+                ],
+              ],
+            )}
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}

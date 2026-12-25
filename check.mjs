@@ -15,15 +15,18 @@ async function login(user, width = 1440) {
     fs.readFileSync(".local/" + user + ".txt", "utf8"),
   );
   await p.click("button");
-  await p.waitForSelector("nav");
+  await p.waitForSelector("main");
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   console.log(user, width, await p.locator("strong").allTextContents());
   return p;
 }
-const nav = (p, name) =>
-  p.locator("nav button").filter({ hasText: name }).click();
+const nav = async (p, name) => {
+  if (await p.locator(".bar button").isVisible())
+    await p.locator(".bar button").click();
+  await p.locator("nav button").filter({ hasText: name }).click();
+};
 const api = (p, fields) =>
   p.request.post(url + "/api", { headers: { Origin: url }, multipart: fields });
 try {
@@ -110,6 +113,13 @@ try {
     if (["Postavke", "Oznake"].includes(kind)) continue;
     const row = rows.find((x) => x.kind === kind);
     const data = { action: "save", kind, ...row.d };
+    if (kind === "Inventar")
+      Object.assign(data, {
+        Oznaka: tag,
+        "Serijski broj": tag,
+        Registracija: "",
+        VIN: "",
+      });
     if (kind === "Dokumenti") {
       const file = {
         name: "test.png",

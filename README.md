@@ -65,3 +65,11 @@ backup.cron.example je neaktivni primjer za Linux. Nakon odobrenja hostinga pril
 ## Izdvojeni MySQL demo
 
 AD_HOSTED=mysql-demo uključuje zasebnu MySQL/MariaDB bazu na 127.0.0.1. Postavite DEMO_ORIGIN na tačan HTTPS origin, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD i tri različite nasumične tajne DEMO_ADMIN, DEMO_STANDARD i DEMO_VIEW od najmanje 20 znakova. Koristite isključivo praznu namjensku bazu i Node 24. GET /api pokreće jednokratnu inicijalizaciju i vraća dostupnost. Početne tajne se koriste samo pri inicijalizaciji. Lozinke se zatim mijenjaju u aplikaciji. Podaci i prilozi ostaju u MySQL preko ponovnih objava. Za kopije ove baze koristite zasebne MySQL kopije providera i provjerite obnovu prije korištenja. PostgreSQL skripte služe samo PostgreSQL instalaciji. Lokalni start bez AD_HOSTED ostaje na 3478.
+
+## Kartoni, izvještaji i inventar
+
+Otvorite ime radnika za dodijeljeno gradilište, ranija gradilišta po evidentiranim satima ili izmjenama, sate po periodu, dokumente i imovinu. Plata i satnica su ručni informativni iznosi dostupni administratoru. Odabir PDF / Štampaj omogućava A4 prikaz liste ili pojedinačnog radnika i projekta. U dijalogu preglednika izaberite čuvanje PDF-a. Dodatne osjetljive sekcije su isključene po zadanim postavkama.
+
+U Inventaru svaka stavka predstavlja jedan fizički predmet. Unesite zasebnu šifru za svaki komad. Za promjenu zaduženog radnika prvo spremite datum povrata. Zatim ponovo otvorite Uredi stavku, promijenite radnika i datum predaje te ispraznite datum povrata. Nabavne i servisne iznose vidi administrator. Broj fakture servisa povezuje stavku s već unesenim troškom na istom projektu. Evidentiranje cijene ne kreira novi rashod.
+
+Na izolovanom demo skupu pokrenite node coverage.mjs, node photo.mjs i node reports-test.mjs uz standardni lokalni server. Testovi koriste privremene zapise. Fotografije su ograničene na JPEG, PNG ili WebP do 2 MB i 16 megapiksela, server ih pretvara u privatne WebP slike. Izvršite node setup.mjs seed prije nadogradnje lokalne baze. Hosted MySQL inicijalizacija primjenjuje verzionirane dopune pri prvom pristupu.

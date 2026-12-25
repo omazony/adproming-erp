@@ -1,3 +1,5 @@
+import { indexAsset, normalize } from "../../assets.mjs";
+import sharp from "sharp";
 import { hosted } from "../hosted";
 import { NextRequest, NextResponse } from "next/server";
 import { Pool } from "pg";
@@ -147,6 +149,20 @@ export async function POST(req: NextRequest) {
         "select id,kind,d,ext,revision from records where kind=any($1) order by id desc",
         [allowed],
       );
+      if (!admin)
+        for (const row of rows)
+          if (row.kind === "Inventar") {
+            for (const n of [
+              "Nabavna cijena EUR",
+              "Servis EUR",
+              "Faktura servisa",
+              "_log",
+            ])
+              delete row.d[n];
+          } else if (row.kind === "Zaposleni") {
+            delete row.d["Osnovna mjesečna plata EUR"];
+            delete row.d["Satnica EUR"];
+          }
       if (admin)
         for (const a of await q(
           "select id,login,role,active from accounts order by id",
@@ -180,6 +196,24 @@ export async function POST(req: NextRequest) {
           ? await q("select * from audit order by id desc limit 60")
           : [],
         labels: await q("select d from records where kind='Oznake'"),
+      });
+    }
+    if (
+      action === "photo" &&
+      allowed.includes("Zaposleni") &&
+      allowed.includes("Inventar")
+    ) {
+      const [photo] = await q(
+        "select attachment from records where id=$1 and kind in ('Zaposleni','Inventar') and ext='webp'",
+        [id],
+      );
+      if (!photo) return error("Nema fotografije", 404);
+      return new Response(photo.attachment, {
+        headers: {
+          "Content-Type": "image/webp",
+          "Cache-Control": "private,no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
       });
     }
     if (action === "file" && allowed.includes("Dokumenti")) {
@@ -339,6 +373,138 @@ export async function POST(req: NextRequest) {
             )
           )[0].id;
       } else {
+        if (k === "Inventar") {
+          check(!d.Radnik || d.Predaja, "Unesite datum zaduženja.");
+          check(
+            !d.Količina || +d.Količina === 1,
+            "Svaki komad zahtijeva zasebnu šifru.",
+          );
+          d.Količina = "1";
+          d.VIN = normalize(d.VIN) || "";
+          if (d.Radnik && !d.Povrat && d.Status === "Slobodno")
+            d.Status = "U upotrebi";
+          if (
+            (d.Povrat || (!d.Radnik && !d.Projekt)) &&
+            d.Status === "U upotrebi"
+          )
+            d.Status = "Slobodno";
+          check(!d.Povrat || d.Predaja, "Upišite datum predaje.");
+          check(
+            !d.VIN || /^[A-HJ-NPR-Z0-9]{17}$/i.test(d.VIN),
+            "VIN treba imati 17 dozvoljenih znakova.",
+          );
+          for (const key of [
+            "Godina",
+            "Kilometraža",
+            "Interval km",
+            "Količina",
+          ])
+            check(
+              !d[key] || Number.isInteger(+d[key]),
+              "Upišite cijeli broj za " + key,
+            );
+          check(
+            !d.Godina ||
+              (+d.Godina >= 1886 && +d.Godina <= new Date().getFullYear() + 1),
+            "Provjerite godinu.",
+          );
+          check(!d.Količina || +d.Količina > 0, "Provjerite količinu.");
+          for (const [a, b] of [
+            ["Registrovano", "Istek registracije"],
+            ["Posljednji servis", "Sljedeći servis"],
+          ])
+            check(!d[b] || !d[a] || d[b] >= d[a], "Provjerite datume.");
+          if (id) {
+            const old = (await q("select d from records where id=$1", [id]))[0]
+              .d;
+            check(old.Grupa === d.Grupa, "Grupa mora ostati ista.");
+            const loans = JSON.parse(old._loans || "[]");
+            if (old.Radnik && !old.Povrat) {
+              check(
+                d.Radnik === old.Radnik && d.Predaja === old.Predaja,
+                "Stavka je zadužena. Prvo sačuvajte povrat za trenutnog radnika.",
+              );
+              if (d.Povrat)
+                loans.push({
+                  worker: old.Radnik,
+                  start: old.Predaja,
+                  end: d.Povrat,
+                });
+            }
+            if (old.Povrat && old.Radnik) {
+              if (
+                !loans.some(
+                  (x: any) => x.worker === old.Radnik && x.end === old.Povrat,
+                )
+              )
+                loans.push({
+                  worker: old.Radnik,
+                  start: old.Predaja,
+                  end: old.Povrat,
+                });
+              if (d.Radnik !== old.Radnik || !d.Povrat)
+                check(
+                  !d.Radnik || (!d.Povrat && d.Predaja >= old.Povrat),
+                  "Obrišite datum povrata i unesite novu predaju nakon prethodnog povrata.",
+                );
+            }
+            d._loans = JSON.stringify(loans);
+            const log = JSON.parse(old._log || "[]");
+            if (
+              ["Predaja", "Radnik", "Projekt", "Povrat"].some(
+                (n) => old[n] !== d[n],
+              ) &&
+              (old.Radnik || old.Projekt)
+            ) {
+              const who = old.Radnik
+                ? (
+                    await q("select d from records where id=$1", [old.Radnik])
+                  )[0]?.d["Ime i prezime"]
+                : "";
+              const site = old.Projekt
+                ? (
+                    await q("select d from records where id=$1", [old.Projekt])
+                  )[0]?.d.Naziv
+                : "";
+              log.push(
+                [old.Predaja, who, site, old.Povrat || "prethodno zaduženje"]
+                  .filter(Boolean)
+                  .join(" · "),
+              );
+            }
+            if (
+              old["Posljednji servis"] &&
+              [
+                "Posljednji servis",
+                "Opis servisa",
+                "Servis EUR",
+                "Faktura servisa",
+              ].some((n) => old[n] !== d[n])
+            )
+              log.push(
+                [
+                  old["Posljednji servis"],
+                  old["Opis servisa"],
+                  old["Servis EUR"] && old["Servis EUR"] + " EUR",
+                  old["Faktura servisa"],
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              );
+            d._log = JSON.stringify(log);
+          }
+        }
+        if (k === "Zaposleni" && id) {
+          const [old] = await q("select d from records where id=$1", [id]);
+          const history = new Set<string>(JSON.parse(old.d._history || "[]"));
+          if (old.d.Projekt && old.d.Projekt !== d.Projekt) {
+            const [project] = await q("select d from records where id=$1", [
+              old.d.Projekt,
+            ]);
+            if (project) history.add(project.d.Naziv);
+          }
+          d._history = JSON.stringify([...history]);
+        }
         const args = [
           d,
           d.Radnik || null,
@@ -357,6 +523,37 @@ export async function POST(req: NextRequest) {
               [...args, k],
             )
           )[0].id;
+        if (k === "Inventar") await indexAsset(db, result, d);
+        if (k === "Zaposleni" || k === "Inventar") {
+          const photo = f.get("photo");
+          if (photo instanceof File && photo.size) {
+            check(
+              photo.size <= 2097152 && /\.(png|jpe?g|webp)$/i.test(photo.name),
+              "Odaberite PNG, JPEG ili WebP do 2 MB.",
+            );
+            const img = sharp(Buffer.from(await photo.arrayBuffer()), {
+              limitInputPixels: 16000000,
+            });
+            const meta = await img.metadata();
+            check(
+              ["png", "jpeg", "webp"].includes(meta.format || "") &&
+                photo.type === "image/" + meta.format,
+              "Neispravna slika.",
+            );
+            const bytes = await img
+              .rotate()
+              .resize(384, 384, { fit: "cover" })
+              .webp()
+              .toBuffer();
+            await q("update records set attachment=$1,ext='webp' where id=$2", [
+              bytes,
+              result,
+            ]);
+          } else if (get("removePhoto") === "on")
+            await q("update records set attachment=null,ext=null where id=$1", [
+              result,
+            ]);
+        }
         const file = f.get("file");
         if (k === "Dokumenti" && file instanceof File && file.size) {
           const buf = Buffer.from(await file.arrayBuffer()),
@@ -398,7 +595,7 @@ export async function POST(req: NextRequest) {
       e.code === "23503"
         ? "Zapis ima povezane evidencije."
         : e.code === "23505"
-          ? "Naziv već postoji."
+          ? "Naziv, šifra, serijski broj, registracija ili VIN već postoji."
           : e.message.startsWith("!")
             ? e.message.slice(1)
             : "Provjerite podatke i vezu s bazom.",

@@ -25,7 +25,12 @@ try {
     const before = (
       await db.query("select count(*) from records where not seeded")
     ).rows[0].count;
-    await db.query("delete from records where seeded");
+    {
+      await db.query(
+        "delete from asset_keys where item in (select id from records where seeded and kind='Inventar')",
+      );
+      await db.query("delete from records where seeded");
+    }
     assert.equal(
       (await db.query("select count(*) from records")).rows[0].count,
       before,

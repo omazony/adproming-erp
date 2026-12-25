@@ -1,4 +1,7 @@
-﻿import mysql, { PoolConnection } from "mysql2/promise";
+import { assetTable, migrateAssets } from "../assets.mjs";
+import { inventoryDemo } from "../inventory-demo.mjs";
+import { employeeDemo } from "../employee-demo.mjs";
+import mysql, { PoolConnection } from "mysql2/promise";
 import { seed } from "../seed.mjs";
 import { sample } from "../sample.mjs";
 import { randomBytes, scryptSync } from "node:crypto";
@@ -10,6 +13,7 @@ const tables = [
   "records(id int auto_increment primary key,kind varchar(64) not null,d json not null,employee int,project int,partner int,attachment longblob,ext varchar(8),seeded boolean default false,revision int default 1,foreign key(employee) references records(id),foreign key(project) references records(id),foreign key(partner) references records(id))",
   "audit(id int auto_increment primary key,at_time datetime default current_timestamp,actor varchar(64),event text)",
   "demo_version(id int primary key)",
+  assetTable,
 ];
 function adapter(c: PoolConnection) {
   return {
@@ -108,6 +112,9 @@ async function initialize() {
       );
       await c.query("insert into demo_version values(1)");
     }
+    await employeeDemo(db);
+    await inventoryDemo(db);
+    await migrateAssets(db);
     await c.commit();
   } catch (e) {
     await c.rollback();

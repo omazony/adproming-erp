@@ -1,4 +1,8 @@
 ﻿"use client";
+import { Inventory, tabs, deadlines } from "./inventory";
+import { PrintReport } from "./print";
+import { Charts, Menu, Icon } from "./charts";
+import { Avatar, Employee } from "./employee";
 import { useEffect, useState } from "react";
 import { statusKeys, fields, visible, links, Row } from "./schema";
 type State = {
@@ -20,6 +24,10 @@ const brand = (
   </h2>
 );
 export default function Page() {
+  const [tab, setTab] = useState("Vozila");
+  const [printing, printId] = useState<number | null>(null);
+  const [person, selectPerson] = useState(0);
+  const [drawer, toggle] = useState(false);
   const [s, set] = useState<State>(),
     [k, go] = useState(home),
     [query, search] = useState(""),
@@ -30,7 +38,10 @@ export default function Page() {
     [status, filter] = useState("");
   function nav(m: string) {
     changePassword(false);
+    selectPerson(0);
+    toggle(false);
     go(m);
+    window.scrollTo(0, 0);
     search("");
     filter("");
     open(undefined);
@@ -124,6 +135,14 @@ export default function Page() {
   const { rows, u } = s,
     admin = u.role === "Admin",
     limited = u.role === "Standard";
+  const item =
+    k === "Inventar"
+      ? rows.find((r) => r.kind === k && r.id === person)
+      : undefined;
+  const selected =
+    k === "Zaposleni"
+      ? rows.find((r) => r.kind === k && r.id === person)
+      : undefined;
   const menu = [home, ...visible(u.role), ...(limited ? [] : [report])];
   const all = (m: string) => rows.filter((r) => r.kind === m);
   const ref = (kind: string, id: string) =>
@@ -132,6 +151,10 @@ export default function Page() {
     s.labels.find((l) => l.d.Modul === mod && l.d["Izvorni status"] === key)?.d
       .Prikaz || key;
   const show = (r: Row, n: string) => {
+    if (r.kind === "Zaposleni" && n === "Projekt" && !r.d.Projekt)
+      return "Nije raspoređen";
+    if (r.kind === "Inventar" && n === "Radnik" && (r.d.Povrat || !r.d.Radnik))
+      return "Nije zaduženo";
     const v = r.d[n],
       target = links[n] && ref(links[n], v);
     return target ? first(target) : n === "Status" ? label(r.kind, v) : v || "";
@@ -188,7 +211,10 @@ export default function Page() {
       });
     return { ...r, d };
   });
-  const records = k === report ? reports : all(k);
+  const records =
+    k === report
+      ? reports
+      : all(k).filter((r) => k !== "Inventar" || r.d.Grupa === tab);
   const cols =
     k === report
       ? [
@@ -207,6 +233,25 @@ export default function Page() {
           .filter(
             (n) =>
               n !== "Lozinka" &&
+              (k !== "Inventar" ||
+                [
+                  "Predmet",
+                  "Oznaka",
+                  "Registracija",
+                  "Serijski broj",
+                  ...(admin ? ["Nabavna cijena EUR"] : []),
+                  "Radnik",
+                  "Projekt",
+                  "Povrat",
+                  "Status",
+                  "Stanje",
+                  "Sljedeći servis",
+                  "Kalibracija",
+                ].includes(n)) &&
+              (k !== "Zaposleni" ||
+                ["Ime i prezime", "Projekt", "Pozicija", "Status"].includes(
+                  n,
+                )) &&
               (!limited ||
                 !["Vrijednost EUR", "Plan EUR", "Naručilac"].includes(n)),
           );
@@ -244,6 +289,11 @@ export default function Page() {
     );
   }
   const upcoming = [
+    ...all("Inventar").flatMap((r) =>
+      deadlines
+        .filter((n) => r.d[n])
+        .map((n) => ({ ...r, d: { ...r.d, Rok: r.d[n], obaveza: n } })),
+    ),
     ...all("Zadaci").filter((r) => r.d.Status !== "Završeno"),
     ...all("Dokumenti").filter((r) => r.d.Ističe),
     ...finance.filter((r) => r.d.Status !== "Plaćeno"),
@@ -252,14 +302,22 @@ export default function Page() {
   const shortcut = (r: Row) => (
     <button
       className="line"
-      key={r.id}
+      key={r.id + String(r.d.obaveza || "")}
       onClick={() => {
         nav(r.kind);
+        if (r.kind === "Inventar") {
+          setTab(r.d.Grupa);
+          selectPerson(r.id);
+        }
         search(first(r));
       }}
     >
       <span>
-        <b>{r.d.Faktura || first(r)}</b>
+        <b>
+          {r.d.obaveza
+            ? r.d.Predmet + " · " + r.d.obaveza
+            : r.d.Faktura || first(r)}
+        </b>
         <br />
         {show(r, "Radnik") || show(r, "Projekt")} · {r.kind}
       </span>
@@ -268,27 +326,45 @@ export default function Page() {
   );
   return (
     <div className="shell">
-      <aside>
+      <div className="bar">
+        <button
+          aria-expanded={drawer}
+          aria-controls="modules"
+          onClick={() => toggle(true)}
+        >
+          ☰ Meni
+        </button>
+        {brand}
+        <small>DEMO</small>
+      </div>
+      {drawer && (
+        <button
+          aria-label="Zatvori meni"
+          className="shade"
+          onClick={() => toggle(false)}
+        />
+      )}
+      <aside id="modules" className={drawer ? "expanded" : ""}>
+        <button className="close" onClick={() => toggle(false)}>
+          Zatvori ×
+        </button>
         {brand}
         <small>DEMO · TESTNI PODACI</small>
-        <nav>
-          {menu.map((m, i) => (
-            <button
-              key={m}
-              className={k === m ? "on" : ""}
-              onClick={() => nav(m)}
-            >
-              <span>{String(i + 1).padStart(2, "0")}</span>
-              {m}
-            </button>
-          ))}
-        </nav>
+        <Menu menu={menu} current={k} nav={nav} />
       </aside>
       <main>
         <header>
           <div>
             <small>AD PROMING / ERP</small>
             <h1>{k}</h1>
+            {[report, "Zaposleni", "Projekti"].includes(k) && (
+              <button
+                className="soft pdf"
+                onClick={() => printId(selected?.id || 0)}
+              >
+                PDF / Štampaj
+              </button>
+            )}
           </div>
           <div>
             {u.login} · {u.role}{" "}
@@ -355,14 +431,38 @@ export default function Page() {
           <div className="stats">
             {stats.map(([title, value, m]) => (
               <button key={title} onClick={() => nav(String(m))}>
+                <Icon name={String(m)} />
                 {title}
                 <strong>{value}</strong>
               </button>
             ))}
           </div>
         )}
-        {k === home ? (
+        {item ? (
+          <Inventory
+            rows={rows}
+            r={item}
+            show={show}
+            back={() => selectPerson(0)}
+            edit={admin ? () => open(item) : undefined}
+          />
+        ) : selected ? (
+          <Employee
+            row={selected}
+            asset={(r) => {
+              nav("Inventar");
+              setTab(r.d.Grupa);
+              selectPerson(r.id);
+            }}
+            rows={rows}
+            show={show}
+            back={() => selectPerson(0)}
+            edit={admin ? open : undefined}
+            file={(r) => send("file", undefined, r)}
+          />
+        ) : k === home ? (
           <div className="panels">
+            {!limited && <Charts hours={hours} label={label} />}
             <article>
               <h3>Pregled gradilišta</h3>
               {projects.map((r) => (
@@ -418,6 +518,24 @@ export default function Page() {
         ) : (
           <>
             <article>
+              {k === "Inventar" && (
+                <div className="tabs">
+                  {tabs.map((t) => (
+                    <button
+                      key={t}
+                      className={tab === t ? "" : "soft"}
+                      aria-pressed={tab === t}
+                      onClick={() => {
+                        setTab(t);
+                        filter("");
+                        search("");
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              )}
               <header>
                 <input
                   placeholder="Pretraži evidenciju"
@@ -445,7 +563,12 @@ export default function Page() {
                   <button
                     onClick={() => {
                       msg("");
-                      open({ id: 0, d: {}, kind: k, revision: 0 });
+                      open({
+                        id: 0,
+                        d: k === "Inventar" ? { Grupa: tab } : {},
+                        kind: k,
+                        revision: 0,
+                      });
                     }}
                   >
                     + Novi zapis
@@ -527,7 +650,11 @@ export default function Page() {
                     <tr>
                       {admin && k !== report && <th>Radnje</th>}
                       {cols.map((n) => (
-                        <th key={n}>{n}</th>
+                        <th key={n}>
+                          {k === "Zaposleni" && n === "Projekt"
+                            ? "Trenutno gradilište"
+                            : n}
+                        </th>
                       ))}
                       {k === "Dokumenti" && <th>Prilog</th>}
                     </tr>
@@ -560,8 +687,44 @@ export default function Page() {
                           </td>
                         )}
                         {cols.map((n) => (
-                          <td key={n}>
-                            {n === "Status" ? (
+                          <td
+                            key={n}
+                            data-label={
+                              k === "Zaposleni" && n === "Projekt"
+                                ? "Gradilište"
+                                : n
+                            }
+                          >
+                            {k === "Inventar" && n === "Predmet" ? (
+                              <button
+                                className="person"
+                                onClick={() => {
+                                  selectPerson(r.id);
+                                  window.scrollTo(0, 0);
+                                }}
+                              >
+                                <Avatar row={r} />
+                                {r.d.Predmet}
+                              </button>
+                            ) : k === "Projekti" && n === "Naziv" ? (
+                              <button
+                                className="person"
+                                onClick={() => printId(r.id)}
+                              >
+                                {first(r)} ↗
+                              </button>
+                            ) : k === "Zaposleni" && n === "Ime i prezime" ? (
+                              <button
+                                className="person"
+                                onClick={() => {
+                                  selectPerson(r.id);
+                                  window.scrollTo(0, 0);
+                                }}
+                              >
+                                <Avatar row={r} />
+                                {first(r)}
+                              </button>
+                            ) : n === "Status" ? (
                               <em>{show(r, n)}</em>
                             ) : (
                               show(r, n) || "—"
@@ -612,6 +775,42 @@ export default function Page() {
               </h2>
               <div className="grid">
                 {fields(k).map(({ name, type, required }) => {
+                  if (k === "Inventar") {
+                    if (name === "Količina")
+                      return (
+                        <input type="hidden" key={name} name={name} value="1" />
+                      );
+                    if (name === "Grupa")
+                      return (
+                        <input
+                          type="hidden"
+                          key={name}
+                          name={name}
+                          value={tab}
+                        />
+                      );
+                    if (
+                      tab !== "Vozila" &&
+                      [
+                        "Marka",
+                        "Model",
+                        "Godina",
+                        "Registracija",
+                        "VIN",
+                        "Tip",
+                        "Pogon",
+                        "Gorivo",
+                        "Kilometraža",
+                        "Datum očitanja",
+                        "Registrovano",
+                        "Istek registracije",
+                        "Osiguranje",
+                        "Istek osiguranja",
+                        "Interval km",
+                      ].includes(name)
+                    )
+                      return null;
+                  }
                   if (k === "Oznake" && name !== "Prikaz") {
                     if (edit.id)
                       return (
@@ -701,6 +900,24 @@ export default function Page() {
                     </label>
                   );
                 })}
+                {(k === "Zaposleni" || k === "Inventar") && (
+                  <>
+                    <label>
+                      Fotografija do 2 MB
+                      <input
+                        name="photo"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                      />
+                    </label>
+                    {edit.ext && (
+                      <label>
+                        Ukloni fotografiju
+                        <input type="checkbox" name="removePhoto" />
+                      </label>
+                    )}
+                  </>
+                )}
                 {k === "Dokumenti" && (
                   <label>
                     Prilog do 5 MB
@@ -713,19 +930,32 @@ export default function Page() {
                 )}
               </div>
               <p role="alert">{err}</p>
-              <button disabled={busy}>Sačuvaj</button>{" "}
-              <button
-                type="button"
-                className="soft"
-                onClick={() => {
-                  open(undefined);
-                  msg("");
-                }}
-              >
-                Otkaži
-              </button>
+              <footer>
+                <button disabled={busy}>Sačuvaj</button>{" "}
+                <button
+                  type="button"
+                  className="soft"
+                  onClick={() => {
+                    open(undefined);
+                    msg("");
+                  }}
+                >
+                  Otkaži
+                </button>
+              </footer>
             </form>
           </div>
+        )}
+        {printing !== null && (
+          <PrintReport
+            kind={k}
+            rows={rows}
+            id={printing}
+            show={show}
+            admin={admin}
+            limited={limited}
+            close={() => printId(null)}
+          />
         )}
       </main>
     </div>
