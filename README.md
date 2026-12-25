@@ -73,3 +73,9 @@ Otvorite ime radnika za dodijeljeno gradilište, ranija gradilišta po evidentir
 U Inventaru svaka stavka predstavlja jedan fizički predmet. Unesite zasebnu šifru za svaki komad. Za promjenu zaduženog radnika prvo spremite datum povrata. Zatim ponovo otvorite Uredi stavku, promijenite radnika i datum predaje te ispraznite datum povrata. Nabavne i servisne iznose vidi administrator. Broj fakture servisa povezuje stavku s već unesenim troškom na istom projektu. Evidentiranje cijene ne kreira novi rashod.
 
 Na izolovanom demo skupu pokrenite node coverage.mjs, node photo.mjs i node reports-test.mjs uz standardni lokalni server. Testovi koriste privremene zapise. Fotografije su ograničene na JPEG, PNG ili WebP do 2 MB i 16 megapiksela, server ih pretvara u privatne WebP slike. Izvršite node setup.mjs seed prije nadogradnje lokalne baze. Hosted MySQL inicijalizacija primjenjuje verzionirane dopune pri prvom pristupu.
+
+## Dokumenti i godišnji odmor
+
+U Dokumentima izaberite kategoriju pa filtrirajte po radniku, izričito dodijeljenom projektu dokumenta, državi izdavanja, važenju ili rasponu isteka. Važenje se računa iz datuma u pregledniku, odvojeno od ručnog statusa. Kategorije su samo organizacijske. Klik na ime otvara karton. Test na lokalnom demo skupu je node documents-test.mjs.
+
+Uredi karton omogućava administratoru da odredi fond u satima za svaku godinu. Primjer od 160 sati je izmišljen podatak. U Odsustvima izaberite Godišnji, upišite period do 366 dana po zahtjevu i sate za svaki dan koji se koristi. Prazno je nula. Nema automatskog odbitka vikenda ili praznika. U zahtjevu koji prelazi u sljedeću godinu sati pripadaju godini upisanog dana. Zahtjev na čekanju se prikazuje zasebno. Samo Odobreno smanjuje fond. Odbijeno i Poništeno oslobađaju ga. Konfliktne dane prvo razriješite uređivanjem prethodnog zahtjeva. Test odobrenja, perioda i konkurentnih promjena je node annual-test.mjs.

@@ -19,7 +19,7 @@ export const modules: Record<string, string> = {
   Dokumenti:
     "Naziv*;Tip:Ugovor|Radna viza|Radna dozvola|Certifikat|A1|ZKO3|Boravišna dozvola|Enotna dozvola (Slovenija)|Viza|Aneks|Pasoš|Lična karta|Identifikacijski dokument|Potvrda o upućivanju|Stručna potvrda|Sigurnosna potvrda|Ostalo;Radnik:@Zaposleni;Projekt:@Projekti;Broj dokumenta;Država izdavanja;Firma;Izdano*:date;Ističe:date;Status:Važeći|U pripremi|Istekao;Opis",
   Odsustva:
-    "Od*:date;Do*:date;Radnik*:@Zaposleni;Vrsta:Godišnji|Bolovanje|Slobodni dan|Putovanje;Status:Na čekanju|Odobreno|Odbijeno",
+    "Od*:date;Do*:date;Radnik*:@Zaposleni;Vrsta:Godišnji|Bolovanje|Slobodni dan|Putovanje;Status:Na čekanju|Odobreno|Odbijeno|Poništeno",
   Zapošljavanje:
     "Ime i prezime*;Kontakt*;Pozicija*;Izvor;Datum*:date;Status:Prijava|Razgovor|Ponuda|Primljen|Odbijen;Napomena",
   Zadaci:

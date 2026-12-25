@@ -1,3 +1,4 @@
+import { guardLeave } from "../leave";
 import { indexAsset, normalize } from "../../assets.mjs";
 import sharp from "sharp";
 import { hosted } from "../hosted";
@@ -240,7 +241,8 @@ export async function POST(req: NextRequest) {
     );
     await q("begin");
     let details = "";
-    if (k === "Oznake") await q("select pg_advisory_xact_lock(3478,12)");
+    if (["Oznake", "Odsustva", "Zaposleni"].includes(k))
+      await q("select pg_advisory_xact_lock(3478,12)");
     const previous =
       k === "Oznake" && id
         ? (
@@ -373,6 +375,8 @@ export async function POST(req: NextRequest) {
             )
           )[0].id;
       } else {
+        if (k === "Odsustva" || k === "Zaposleni")
+          await guardLeave(q, k, id, d, f);
         if (k === "Inventar") {
           check(!d.Radnik || d.Predaja, "Unesite datum zaduženja.");
           check(

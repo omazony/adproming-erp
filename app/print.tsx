@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+import { LeaveBalance } from "./leave-ui";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { Row } from "./schema";
 type Props = {
@@ -235,6 +236,7 @@ export function PrintReport({
                   <h3>
                     {r.d.Pozicija} · Zaposlen od {r.d["Zaposlen od"]}
                   </h3>
+                  <LeaveBalance worker={r} rows={rows} />
                   {pay && admin && (
                     <p>
                       Osnovna mjesečna plata{" "}

@@ -1,4 +1,5 @@
 ﻿"use client";
+import { Fund, Days } from "./leave-ui";
 import { expiry, matches, DocumentFilters } from "./documents";
 import { Inventory, tabs, deadlines } from "./inventory";
 import { PrintReport } from "./print";
@@ -154,6 +155,17 @@ export default function Page() {
     s.labels.find((l) => l.d.Modul === mod && l.d["Izvorni status"] === key)?.d
       .Prikaz || key;
   const show = (r: Row, n: string) => {
+    if (n === "Sati" && r.kind === "Odsustva")
+      return r.d.Vrsta === "Godišnji"
+        ? String(
+            Math.round(
+              (Object.values(JSON.parse(r.d._days || "{}")) as number[]).reduce(
+                (a, b) => a + b,
+                0,
+              ) * 100,
+            ) / 100,
+          )
+        : "—";
     if (n === "Važenje") return expiry(r.d.Ističe);
     if (r.kind === "Zaposleni" && n === "Projekt" && !r.d.Projekt)
       return "Nije raspoređen";
@@ -259,6 +271,7 @@ export default function Page() {
               (!limited ||
                 !["Vrijednost EUR", "Plan EUR", "Naručilac"].includes(n)),
           );
+  if (k === "Odsustva") cols.push("Sati");
   if (k === "Dokumenti") cols.splice(2, 0, "Važenje");
   const list = records.filter(
     (r) =>
@@ -651,7 +664,7 @@ export default function Page() {
                           (r) =>
                             r.d.Od <= day &&
                             r.d.Do >= day &&
-                            r.d.Status !== "Odbijeno",
+                            !["Odbijeno", "Poništeno"].includes(r.d.Status),
                         )
                         .map((r) => (
                           <p key={r.id}>
@@ -806,6 +819,8 @@ export default function Page() {
               </h2>
               <div className="grid">
                 {fields(k).map(({ name, type, required }) => {
+                  if (k === "Odsustva" && ["Od", "Do", "Vrsta"].includes(name))
+                    return null;
                   if (k === "Inventar") {
                     if (name === "Količina")
                       return (
@@ -961,6 +976,8 @@ export default function Page() {
                 )}
               </div>
               <p role="alert">{err}</p>
+              {k === "Zaposleni" && <Fund r={edit} />}
+              {k === "Odsustva" && <Days r={edit} />}
               <footer>
                 <button disabled={busy}>Sačuvaj</button>{" "}
                 <button

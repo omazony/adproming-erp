@@ -114,6 +114,7 @@ try {
     if (["Postavke", "Oznake"].includes(kind)) continue;
     const row = rows.find((x) => x.kind === kind);
     const data = { action: "save", kind, ...row.d };
+    if (kind === "Odsustva") Object.assign(data, { Status: "Odbijeno" });
     if (kind === "Inventar")
       Object.assign(data, {
         Oznaka: tag,

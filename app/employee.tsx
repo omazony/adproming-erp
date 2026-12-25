@@ -1,3 +1,4 @@
+import { LeaveBalance } from "./leave-ui";
 import { expiry } from "./documents";
 import { useState, useEffect } from "react";
 import type { Row } from "./schema";
@@ -98,6 +99,7 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
               </div>
             ))}
         </div>
+        <LeaveBalance worker={row} rows={rows} />
         <h3>Prethodna gradilišta</h3>
         {[...prior].join(" · ") || "Nema prethodnih angažmana."}
       </article>
