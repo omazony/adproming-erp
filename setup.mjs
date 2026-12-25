@@ -1,3 +1,4 @@
+import { goalsTable, seedGoals } from "./goals.mjs";
 import { payDemo } from "./pay.mjs";
 import { mapDemo } from "./map-demo.mjs";
 import { invoiceDemo } from "./invoices.mjs";
@@ -59,10 +60,10 @@ for (const [name, role] of Object.entries({
     role,
   ]);
 }
-for (const sql of noticeTables)
+for (const sql of [...noticeTables, goalsTable])
   await db.query("create table if not exists " + sql);
 await db.query(
-  "grant select,insert,update,delete on account_worker,notice_read,pay_keys to adweb",
+  "grant select,insert,update,delete on account_worker,notice_read,pay_keys,annual_goals to adweb",
 );
 const action = process.argv[2];
 if (action === "backup") {
@@ -78,11 +79,14 @@ if (["seed", "clear-demo"].includes(action)) {
   await db.query("lock table records in exclusive mode");
   await db.query("create table if not exists demo_version(id int primary key)");
   if (action === "clear-demo")
-    await db.query("delete from demo_version where id in (2,3,4,5,6,7,8,9,10)");
+    await db.query(
+      "delete from demo_version where id in (2,3,4,5,6,7,8,9,10,11)",
+    );
   if (action === "clear-demo") {
     await db.query(
       "delete from asset_keys where item in (select id from records where seeded and kind='Inventar')",
     );
+    await db.query("delete from annual_goals where seeded");
     await db.query("delete from records where seeded");
   } else if (!(await db.query("select 1 from records limit 1")).rowCount)
     await (await import("./seed.mjs")).seed(db);
@@ -99,6 +103,7 @@ if (["seed", "clear-demo"].includes(action)) {
   if (action === "seed") {
     await mapDemo(db);
     await payDemo(db);
+    await seedGoals(db);
   }
   await db.query("insert into audit(actor,event) values($1,$2)", [
     "setup",

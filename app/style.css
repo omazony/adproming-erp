@@ -1189,36 +1189,6 @@ body:has(.printing) {
 .map {
   margin-bottom: 24px;
 }
-.geo {
-  position: relative;
-  background: #bcdbf2;
-  overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid #adc7dc;
-}
-.geo svg {
-  display: block;
-  width: 100%;
-}
-.geo button {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #b21419;
-  color: white;
-  box-shadow: 0 0 0 2px white;
-  padding: 0;
-}
-.geo button:hover {
-  z-index: 1;
-}
-.geo button:focus {
-  z-index: 1;
-}
-.geo button {
-  width: 44px;
-  height: 44px;
-}
 .brand.outlineLogo {
   aspect-ratio: 1079/199;
   background: transparent;
@@ -1385,5 +1355,288 @@ aside .outlineLogo {
   .loanState > span:last-child:not(.assetBadge) {
     min-width: 110px;
     text-align: right;
+  }
+}
+
+.realMap {
+  height: clamp(340px, 47vh, 580px);
+  background: #aed6ed;
+  isolation: isolate;
+  border: 1px solid #c3d8e2;
+  border-radius: 14px;
+  width: 100%;
+  font-family: inherit;
+}
+.realMap .leaflet-control-zoom a {
+  height: 44px;
+  width: 44px;
+  line-height: 44px;
+  color: #133c64;
+}
+.realMap .leaflet-bar {
+  border: 0;
+  box-shadow: 0 2px 12px #11385b33;
+}
+.realMap .sitePin {
+  display: grid;
+  place-items: center;
+}
+.sitePin span {
+  display: grid;
+  place-items: center;
+  background: #b21419;
+  color: white;
+  width: 35px;
+  height: 35px;
+  border-radius: 50% 50% 50% 4px;
+  transform: rotate(-45deg);
+  border: 2px solid white;
+  box-shadow: -2px 3px 6px #10263d38;
+  font-weight: 700;
+  font-size: 15px;
+}
+.sitePin span b {
+  transform: rotate(45deg);
+}
+.placeLabel {
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  color: #344a60;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow:
+    0 0 3px white,
+    1px 1px white,
+    -1px -1px white;
+}
+.projectPlace {
+  font-size: 13px;
+  font-weight: 750;
+  color: #10263d;
+  background: white;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px #14395e20;
+}
+.mapHead,
+.siteLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mapHead h3 {
+  margin: 0;
+}
+.siteLine {
+  border-top: 1px solid #e2e9ef;
+  padding: 10px 0;
+}
+.siteLine .line {
+  flex: 1 1 300px;
+  border: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0;
+}
+.mapCredit {
+  font-size: 12px;
+  margin: 8px 0;
+  color: #4c637b;
+}
+.mapCredit a {
+  color: #165488;
+}
+.cityPick {
+  font-size: 13px;
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+}
+@media (max-width: 540px) {
+  .siteLine .line {
+    flex-basis: 100%;
+  }
+}
+
+.annualHead,
+.annualHead > div,
+.goalTop,
+.monthKey {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.annualHead h2,
+.annualHead h3,
+.annual h3 {
+  margin: 0;
+}
+.annualHead > div select {
+  width: auto;
+  font-weight: 700;
+}
+.annualHead > div {
+  gap: 6px;
+}
+.annualHead {
+  margin-bottom: 14px;
+}
+.goalGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+.goalGrid article {
+  padding: 18px;
+  margin: 0;
+  font-size: 13px;
+  color: #506580;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.goalTop {
+  margin-bottom: 10px;
+}
+.goalTop strong {
+  font-size: clamp(18px, 7cqw, 32px);
+  margin-top: 2px;
+  letter-spacing: -0.025em;
+}
+.goalDial,
+.goalDial b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 68px;
+  height: 68px;
+}
+.goalDial b {
+  width: 53px;
+  height: 53px;
+  background: white;
+  color: #162f49;
+  font-size: 12px;
+}
+.variance {
+  margin-top: 3px;
+  font-weight: 700;
+}
+.monthKey {
+  justify-content: flex-start;
+  font-size: 13px;
+  gap: 18px;
+  margin-bottom: 12px;
+}
+.monthKey span:before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  content: "";
+  margin-right: 6px;
+}
+.monthBars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  background: repeating-linear-gradient(
+    to bottom,
+    #e4eaf0 0 1px,
+    transparent 1px 32px
+  );
+  background-size: 100% 129px;
+  background-repeat: no-repeat;
+}
+.monthBars button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #51667e;
+  min-width: 0;
+  font-size: 12px;
+  min-height: 150px;
+}
+.monthBars button:is(:hover, [aria-pressed="true"]) {
+  background: #dbe9f599;
+  color: #153d64;
+}
+.monthBars span {
+  height: 128px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  justify-content: center;
+  margin-bottom: 5px;
+}
+.monthBars i {
+  border-radius: 4px 4px 0 0;
+  padding: 0;
+  width: min(30%, 24px);
+}
+.monthBars i:first-child,
+.monthKey span:first-child:before {
+  background: #245f99;
+}
+.monthBars i:last-child,
+.monthKey span:last-child:before {
+  background: #eaa351;
+}
+.monthDetail {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 14px;
+}
+.basis {
+  color: #5e7084;
+  font-size: 12px;
+  margin-top: 6px;
+}
+@media (max-width: 1100px) {
+  .goalGrid article {
+    padding: 13px;
+  }
+  .goalDial {
+    width: 56px;
+    height: 56px;
+  }
+  .goalDial b {
+    width: 44px;
+    height: 44px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 740px) {
+  .goalGrid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .goalTop {
+    margin-bottom: 4px;
+  }
+  .monthCard {
+    padding: 12px;
+  }
+  .monthBars button {
+    font-size: 10px;
+  }
+  .annualHead > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 380px) {
+  .monthBars button {
+    font-size: 9px;
+  }
+  .annualHead > div button {
+    padding: 8px;
+  }
+  .goalTop strong {
+    font-size: 18px;
   }
 }

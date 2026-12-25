@@ -1,3 +1,4 @@
+import { goalsTable, seedGoals } from "../goals.mjs";
 import { payDemo } from "../pay.mjs";
 import { mapDemo } from "../map-demo.mjs";
 import { invoiceDemo } from "../invoices.mjs";
@@ -22,6 +23,7 @@ const tables = [
   "demo_version(id int primary key)",
   assetTable,
   ...noticeTables,
+  goalsTable,
 ];
 function adapter(c: PoolConnection) {
   return {
@@ -129,6 +131,7 @@ async function initialize() {
     await invoiceDemo(db);
     await mapDemo(db);
     await payDemo(db);
+    await seedGoals(db);
     await c.commit();
   } catch (e) {
     await c.rollback();

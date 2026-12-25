@@ -1,3 +1,4 @@
+import { saveGoals } from "../../goals.mjs";
 import { desk, hoursAction } from "../../hours.mjs";
 import { balances, indexPay, validatePay } from "../../pay.mjs";
 import { invoice, invoiceNotices } from "../../invoices.mjs";
@@ -117,6 +118,11 @@ export async function POST(req: NextRequest) {
       admin = u.role === "Admin",
       id = Number(get("id")),
       k = get("kind");
+    if (action === "goals") {
+      if (!admin) return error("Samo administrator uređuje ciljeve.", 403);
+      await saveGoals(q, check, get, u.login);
+      return NextResponse.json({});
+    }
     if (["submitHours", "reviewHours"].includes(action)) {
       await hoursAction(q, u, check, get, action, id);
       return NextResponse.json({});
@@ -286,6 +292,9 @@ export async function POST(req: NextRequest) {
         messages: messages.map((m) => ({ ...m, seen: seen.has(m.key) })),
         audit: admin
           ? await q("select * from audit order by id desc limit 60")
+          : [],
+        goals: allowed.includes("Finansije")
+          ? await q("select period,d,revision,seeded from annual_goals")
           : [],
         labels: await q("select d from records where kind='Oznake'"),
       });

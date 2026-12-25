@@ -1,5 +1,5 @@
 ﻿"use client";
-import { ProjectMap } from "./map";
+import { ProjectMap, CityPicker } from "./map";
 import { invoice } from "../invoices.mjs";
 import { TaskStats, duration, stamp } from "./tasks";
 import { AssetBadge } from "./badge";
@@ -11,10 +11,12 @@ import { Inventory, tabs, deadlines } from "./inventory";
 import { PrintReport } from "./print";
 import { Charts, Menu, Icon } from "./charts";
 import { Avatar, Employee } from "./employee";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { statusKeys, fields, visible, links, Row } from "./schema";
 import { Quick, Desk } from "./quick";
+import { Goal, Annual } from "./annual";
 type State = {
+  goals: Goal[];
   quick: Desk | null;
   messages: Notice[];
   rows: Row[];
@@ -91,6 +93,7 @@ export default function Page() {
           msg((await res.json()).message);
         return;
       }
+      if (action === "goals") data.set("saved", "1");
       if (action === "file") {
         download(await res.blob(), "AD-" + r!.id + "." + r!.ext);
         return;
@@ -580,15 +583,28 @@ export default function Page() {
           </div>
         </header>
         {err && !edit && <p role="alert">{err}</p>}
+        {!limited && k === home && (
+          <Annual
+            rows={finance}
+            goals={s.goals}
+            admin={admin}
+            send={send}
+            err={err}
+            busy={busy}
+            details={() => nav("Finansije")}
+          />
+        )}
         {!limited && [home, report, "Finansije", "Radni sati"].includes(k) && (
           <div className="stats">
-            {stats.map(([title, value, m]) => (
-              <button key={title} onClick={() => nav(String(m))}>
-                <Icon name={String(m)} />
-                {title}
-                <strong>{value}</strong>
-              </button>
-            ))}
+            {(k === home ? stats.slice(0, 3) : stats).map(
+              ([title, value, m]) => (
+                <button key={title} onClick={() => nav(String(m))}>
+                  <Icon name={String(m)} />
+                  {title}
+                  <strong>{value}</strong>
+                </button>
+              ),
+            )}
           </div>
         )}
         {item ? (
@@ -1166,39 +1182,42 @@ export default function Page() {
                         : ""),
                   };
                   return (
-                    <label key={name}>
-                      {k === "Finansije" && name === "Datum"
-                        ? "Datum izdavanja / stavke"
-                        : k === "Finansije" && name === "Plaćeno EUR"
-                          ? "Plaćeno EUR (za djelimičnu uplatu izaberite Na čekanju ili Dospjelo)"
-                          : name}
-                      {required ? " *" : ""}
-                      {type.startsWith("@") ? (
-                        <select {...props}>
-                          <option value="">Odaberi</option>
-                          {all(type.slice(1)).map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {first(r)}
-                            </option>
-                          ))}
-                        </select>
-                      ) : type.includes("|") ? (
-                        <select {...props}>
-                          {type.split("|").map((t) => (
-                            <option key={t} value={t}>
-                              {name === "Status" ? label(k, t) : t}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          {...props}
-                          type={type}
-                          step={type === "number" ? "0.01" : undefined}
-                          maxLength={500}
-                        />
-                      )}
-                    </label>
+                    <Fragment key={name}>
+                      <label>
+                        {k === "Finansije" && name === "Datum"
+                          ? "Datum izdavanja / stavke"
+                          : k === "Finansije" && name === "Plaćeno EUR"
+                            ? "Plaćeno EUR (za djelimičnu uplatu izaberite Na čekanju ili Dospjelo)"
+                            : name}
+                        {required ? " *" : ""}
+                        {type.startsWith("@") ? (
+                          <select {...props}>
+                            <option value="">Odaberi</option>
+                            {all(type.slice(1)).map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {first(r)}
+                              </option>
+                            ))}
+                          </select>
+                        ) : type.includes("|") ? (
+                          <select {...props}>
+                            {type.split("|").map((t) => (
+                              <option key={t} value={t}>
+                                {name === "Status" ? label(k, t) : t}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            {...props}
+                            type={type}
+                            step={type === "number" ? "0.01" : undefined}
+                            maxLength={500}
+                          />
+                        )}
+                      </label>
+                      {k === "Projekti" && name === "Mjesto" && <CityPicker />}
+                    </Fragment>
                   );
                 })}
                 {(k === "Zaposleni" || k === "Inventar") && (

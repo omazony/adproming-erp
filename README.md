@@ -91,3 +91,13 @@ Administrator može u Postavkama preko Uredi povezati račun s jednim radnikom. 
 - Plate i Refundacije dostupne su administratoru. Za radnika i mjesec unesite jednu isplatu s kumulativno isplaćenim iznosom i datumom zadnje isplate. Za refundaciju priložite privatni račun do 5 MB. Samo odobrene stavke u istom mjesecu ulaze u obavezu uz platu. Isti sadržaj datoteke može se evidentirati jednom. Za poništenje prvo korigujte isplaćeni iznos. Storno zadržava historiju u bazi. Nema automatskog knjiženja, obračuna poreza niti prenosa novca.
 - U Postavkama povežite standardni račun s radnikom. Dodijelite mu aktivni projekt na kartonu. U projektu izaberite odgovornog radnika s povezanim računom. Dugme + prima jednu redovnu prijavu dnevno, do 24 h. Odbijena prijava može se ponoviti. Odgovorni i administrator pregledaju zahtjeve preko + ili zvonca. Vlastitu prijavu nije moguće odobriti preko +. Pregled je uloga za pregled demo podataka i nema pristup isplatama.
 - Karta koristi lokalne granice Natural Earth iz world-atlas i unesene koordinate. Brojevi su aktivne dodjele. Dokumenti s datumom isteka ulaze u zvonce od 60. dana prije isteka. Stanje čitanja je zasebno po računu, dokumentu i roku. Obavijesti se osvježavaju pri učitavanju i na aktivnoj stranici, bez e-maila.
+
+## Godišnji pregled i regionalna karta
+
+Na vrhu kontrolne ploče odaberite godinu. Administrator može unijeti tri pozitivna iznosa u EUR, cilj prihoda, budžet troškova i zaseban cilj razlike. Za početnu godinu demo ima ilustrativne ciljeve. Izmjene ulaze u dnevnik. Podaci se računaju po datumu evidentirane finansijske stavke, uključujući neplaćene račune. Mjeseci bez unosa ostaju prazni. Klik na mjesec prikazuje iznose.
+
+U projektu unesite mjesto, izaberite **Pronađi grad na karti** i provjerite državu. Izbor prenosi koordinate centra grada. Za precizno gradilište unesite njegovu geografsku širinu i dužinu. Zumiranje radi preko +/−, točkića i dva prsta. **Sva gradilišta** vraća pregled. Brojevi na oznakama prikazuju aktivne dodjele, bez GPS praćenja.
+
+Podloga koristi lokalne podatke. `public/regional-v1.json` sadrži pojednostavljene geometrije iz [Natural Earth](https://www.naturalearthdata.com/) (javno dobro, 1:10m, glavne ceste, vode i granice u evropskoj regiji) i izdvojen popis gradova [GeoNames cities5000](https://download.geonames.org/export/dump/) prema [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Zadržani su naziv, koordinate, populacija i oznaka države. Izvan Evrope podloga je ograničena na kopno i veće gradove. Karta služi regionalnom pregledu. Nema ulične navigacije ni vanjskih poziva geokoderu.
+
+Provjera u pregledniku na lokalnom demu nakon migracije i pokretanja: `node annualqa.mjs` i `node mapqa.mjs`.
