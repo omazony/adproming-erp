@@ -1314,3 +1314,76 @@ aside .outlineLogo {
 .shell .bar .alerts form section.fresh button.line {
   background: transparent;
 }
+
+.workerLoans {
+  container-type: inline-size;
+}
+.workerLoans .loanRow {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  background: white;
+  color: #435e76;
+  text-align: left;
+  padding: 14px 4px;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid #e6edf4;
+  font-weight: 400;
+  white-space: normal;
+}
+.loanRow .avatar {
+  object-fit: cover;
+}
+.loanInfo {
+  display: grid;
+  gap: 4px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.loanInfo b {
+  color: #10263d;
+}
+.loanInfo > span {
+  font-size: 13px;
+}
+.loanState {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.loanState > span:last-child:not(.assetBadge) {
+  font-variant-numeric: tabular-nums;
+  color: #183c5c;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.workerLoans .loanRow:is(:hover, :focus-visible) {
+  background: #f2f7fc;
+}
+.workerLoans .loanRow:focus-visible {
+  outline: 2px solid #205b90;
+  outline-offset: -2px;
+}
+.loanRow + h3 {
+  margin-top: 20px;
+}
+@container (min-width:560px) {
+  .workerLoans .loanRow {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    padding: 15px 12px;
+    column-gap: 14px;
+  }
+  .loanState {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+  .loanState > span:last-child:not(.assetBadge) {
+    min-width: 110px;
+    text-align: right;
+  }
+}

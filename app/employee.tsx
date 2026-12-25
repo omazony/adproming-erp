@@ -178,25 +178,33 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
       <article>
         <TaskStats tasks={linked("Zadaci")} from={from} to={to} />
       </article>
-      <article>
+      <article className="workerLoans">
         <h3>Aktivna zaduženja</h3>
         {linked("Inventar")
           .filter((r) => !r.d.Povrat)
           .map((r) => (
-            <button className="line" key={r.id} onClick={() => asset(r)}>
+            <button className="loanRow" key={r.id} onClick={() => asset(r)}>
               <Avatar row={r} />
-              <span>
+              <span className="loanInfo">
                 <b>
                   {r.d.Oznaka} · {r.d.Predmet}
                 </b>
-                <br />
-                {r.d.Grupa} · {r.d.Registracija || r.d["Serijski broj"]} ·{" "}
-                {r.d.Predaja}
-                <br />
-                <AssetBadge status={r.d.Status} text={show(r, "Status")} />{" "}
-                {edit &&
-                  r.d["Nabavna cijena EUR"] &&
-                  eur(r.d["Nabavna cijena EUR"])}
+                <span>
+                  {[
+                    r.d.Grupa,
+                    r.d.Registracija || r.d["Serijski broj"],
+                    r.d.Predaja &&
+                      "Od " + r.d.Predaja.split("-").reverse().join(".") + ".",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+              <span className="loanState">
+                <AssetBadge status={r.d.Status} text={show(r, "Status")} />
+                {edit && r.d["Nabavna cijena EUR"] && (
+                  <span>{eur(r.d["Nabavna cijena EUR"])}</span>
+                )}
               </span>
             </button>
           ))}
