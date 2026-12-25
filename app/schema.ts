@@ -53,3 +53,11 @@ export const visible = (role: string) =>
         ? !["Postavke", "Oznake"].includes(k)
         : ["Projekti", "Zadaci"].includes(k)),
   );
+
+export function statusKeys(mod: string) {
+  return Object.hasOwn(modules, mod)
+    ? fields(mod)
+        .find((f) => f.name === "Status")
+        ?.type.split("|") || []
+    : [];
+}

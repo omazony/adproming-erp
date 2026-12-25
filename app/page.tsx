@@ -1,6 +1,6 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
-import { fields, visible, links, Row } from "./schema";
+import { statusKeys, fields, visible, links, Row } from "./schema";
 type State = {
   rows: Row[];
   u: { id: number; login: string; role: string };
@@ -128,16 +128,13 @@ export default function Page() {
   const all = (m: string) => rows.filter((r) => r.kind === m);
   const ref = (kind: string, id: string) =>
     all(kind).find((r) => String(r.id) === id);
+  const label = (mod: string, key: string) =>
+    s.labels.find((l) => l.d.Modul === mod && l.d["Izvorni status"] === key)?.d
+      .Prikaz || key;
   const show = (r: Row, n: string) => {
     const v = r.d[n],
       target = links[n] && ref(links[n], v);
-    return target
-      ? first(target)
-      : n === "Status"
-        ? s.labels.find(
-            (l) => l.d.Modul === r.kind && l.d["Izvorni status"] === v,
-          )?.d.Prikaz || v
-        : v || "";
+    return target ? first(target) : n === "Status" ? label(r.kind, v) : v || "";
   };
   const sum = (rs: Row[], n: string) =>
     rs.reduce((a, r) => a + Math.round(Number(r.d[n] || 0) * 100), 0);
@@ -384,7 +381,7 @@ export default function Page() {
                   </span>
                   <em>
                     {limited
-                      ? r.d.Status
+                      ? show(r, "Status")
                       : fmt(
                           sum(
                             hours.filter((x) => x.d.Projekt === String(r.id)),
@@ -434,7 +431,9 @@ export default function Page() {
                   >
                     <option value="">Svi statusi</option>
                     {[...new Set(records.map((r) => r.d.Status))].map((t) => (
-                      <option key={t}>{t}</option>
+                      <option key={t} value={t}>
+                        {label(k, t)}
+                      </option>
                     ))}
                   </select>
                 )}
@@ -467,7 +466,7 @@ export default function Page() {
                 <div className="board">
                   {["Otvoreno", "U toku", "Završeno"].map((st) => (
                     <section key={st}>
-                      <b>{st}</b>
+                      <b>{label(k, st)}</b>
                       {list
                         .filter((r) => r.d.Status === st)
                         .map((r) => (
@@ -514,7 +513,8 @@ export default function Page() {
                         )
                         .map((r) => (
                           <p key={r.id}>
-                            {show(r, "Radnik")} · {r.d.Vrsta} ({r.d.Status})
+                            {show(r, "Radnik")} · {r.d.Vrsta} (
+                            {show(r, "Status")})
                           </p>
                         ))}
                     </section>
@@ -612,6 +612,58 @@ export default function Page() {
               </h2>
               <div className="grid">
                 {fields(k).map(({ name, type, required }) => {
+                  if (k === "Oznake" && name !== "Prikaz") {
+                    if (edit.id)
+                      return (
+                        <label key={name}>
+                          {name}
+                          <input readOnly name={name} value={edit.d[name]} />
+                        </label>
+                      );
+                    if (name === "Modul")
+                      return (
+                        <label key={name}>
+                          Modul
+                          <select
+                            required
+                            name={name}
+                            value={edit.d.Modul || ""}
+                            onChange={(e) =>
+                              open({
+                                ...edit,
+                                d: { ...edit.d, Modul: e.target.value },
+                              })
+                            }
+                          >
+                            <option value="">Odaberi</option>
+                            {menu
+                              .filter((m) => statusKeys(m).length)
+                              .map((m) => (
+                                <option key={m}>{m}</option>
+                              ))}
+                          </select>
+                        </label>
+                      );
+                    return (
+                      <label key={name}>
+                        Izvorni status
+                        <select key={edit.d.Modul} required name={name}>
+                          <option value="">Odaberi</option>
+                          {statusKeys(edit.d.Modul || "").map((t) => (
+                            <option
+                              key={t}
+                              disabled={s.labels.some(
+                                (l) =>
+                                  l.d.Modul === edit.d.Modul && l.d[name] === t,
+                              )}
+                            >
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  }
                   const props = {
                     name,
                     required,
@@ -633,7 +685,9 @@ export default function Page() {
                       ) : type.includes("|") ? (
                         <select {...props}>
                           {type.split("|").map((t) => (
-                            <option key={t}>{t}</option>
+                            <option key={t} value={t}>
+                              {name === "Status" ? label(k, t) : t}
+                            </option>
                           ))}
                         </select>
                       ) : (

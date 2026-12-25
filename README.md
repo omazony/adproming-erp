@@ -33,7 +33,7 @@ Početne nasumične lozinke nalaze se u .local/IME.txt samo na računaru gdje je
 |3|Zapošljavanje|Kandidati, izvor, bilješke i selekcija|
 |3|Zadaci|Osoba, projekt, rok, prioritet i kolone po statusu. Promjena statusa kroz uređivanje|
 |3|Izvještaji|Zbirovi sati za radnike i projekte, finansije i plan za projekte, CSV|
-|3|Postavke|Računi i tri fiksne uloge, pregled posljednjih 60 izmjena, dodatni ekran Oznake za prikaz postojećih statusa. Backup se pokreće iz terminala|
+|3|Postavke|Računi i tri fiksne uloge, pregled posljednjih 60 izmjena, ekran Oznake za promjenu naziva postojećih statusa|
 
 Počnite s partnerom, zatim projektom i zaposlenim. Pretražite tabelu po vrijednosti polja ili imenu povezanog zapisa. CSV izvozi prikazane redove s razdjelnikom tačka-zarez. Prije brisanja potvrdite izbor. Zaštićeni zapis prvo odvežite u povezanim evidencijama. Kopije i privremene lozinke nikad ne dodavati u Git.
 
@@ -55,3 +55,9 @@ Na čistom demo skupu pokrenite `npm.cmd test` uz aktivan server i Microsoft Edg
 - Graditi iz provjerenog commita. Postaviti privatni ključ za adweb izvan javnog korijena kao .local/webpass. Node servis vezati za loopback, postaviti DEMO_ORIGIN na tačan HTTPS origin bez završne kose crte. Preko obrnutog proxyja sačuvati Host, nametnuti HTTPS, ograničiti veličinu zahtjeva, učestalost prijava i pristup. Koristiti nove lozinke i čisti seed. Nikad ne prenositi lokalni .local na hosting.
 - Prije pregleda provjeriti izolaciju, privatnost priloga, sigurnosne zaglavlja i kolačiće, dvije fizičke jedinice, istek sesije i oporavak. Uključiti automatski dnevni backup, nadzor i redovnu probu obnove. Za pregled dati samo zaseban račun Pregled po odobrenju.
 - Za produkciju odvojiti instalaciju bez seeda i generičkih računa. Ukloniti demo pretpostavke u kodu, usaglasiti prava i zaštitu podataka, provjeriti skeniranje priloga, ograničenja i performanse većih evidencija, nezavisno testirati sigurnost. Predati administratorski pristup sigurnim kanalom, uputstvo, izvoz, podatke o hostingu i zapisnik obnove. Bez računovodstva, obračuna plata, PDV-a ili vanjskih integracija.
+
+## Oznake i automatizovana kopija
+
+U Oznakama administrator bira Novi zapis, modul i postojeći status te upisuje naziv do 60 znakova. Za već podešen status koristi Uredi. Brisanje vraća izvorni naziv. Interni ključ ostaje isti u obrascima i obračunima. Novi naziv se vidi u listama, filterima i CSV-u nakon učitavanja. Postavke prikazuju dnevnik promjena.
+
+backup.cron.example je neaktivni primjer za Linux. Nakon odobrenja hostinga prilagodite putanje i sat servera. Kreirajte zasebnog sistemskog korisnika adbackup s privatnim direktorijem za kopije (0700), istoimeni PostgreSQL račun s pristupom samo za čitanje svih tabela i sekvenci demo baze, te njegov privatni PGPASSFILE (0600). Provjerite da pg_dump i pg_restore odgovaraju verziji PostgreSQL servera. Probno izvršite backup-hosted.mjs pod tim korisnikom s varijablama iz primjera i provjerite obnovu u zasebnoj bazi. Tek potom instalirajte primjer kao /etc/cron.d/adproming-demo (root, 0644, LF). Plan je dnevno u 02:15 po satu servera. Nadzirati neuspješne poslove i slobodan prostor, dogovoriti rok čuvanja i šifrovanu vanjsku kopiju. Skripta provjerava sadržaj arhive prije završnog preimenovanja. Ne uklanja stare kopije.

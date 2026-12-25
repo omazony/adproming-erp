@@ -7,7 +7,7 @@ import {
   timingSafeEqual,
   createHash,
 } from "node:crypto";
-import { visible, fields, links } from "../schema";
+import { statusKeys, visible, fields, links } from "../schema";
 const pool = new Pool({
   host: "127.0.0.1",
   port: 55478,
@@ -186,6 +186,22 @@ export async function POST(req: NextRequest) {
         id >= 0,
     );
     await q("begin");
+    let details = "";
+    if (k === "Oznake") await q("select pg_advisory_xact_lock(3478,12)");
+    const previous =
+      k === "Oznake" && id
+        ? (
+            await q("select d from records where id=$1 and kind='Oznake'", [id])
+          )[0]?.d
+        : null;
+    if (previous)
+      details =
+        " • " +
+        previous.Modul +
+        " / " +
+        previous["Izvorni status"] +
+        " • " +
+        previous.Prikaz;
     const account = k === "Postavke";
     if (id && !account)
       check(
@@ -242,15 +258,35 @@ export async function POST(req: NextRequest) {
         check(!d[b] || d[b] >= d[a], "Završni datum prethodi početnom.");
       if (k === "Dokumenti")
         check(d.Radnik || d.Firma, "Odaberite radnika ili upišite firmu.");
-      if (k === "Oznake")
+      if (k === "Oznake") {
+        const key = d["Izvorni status"],
+          keys = statusKeys(d.Modul);
         check(
-          allowed.includes(d.Modul) &&
-            fields(d.Modul).some(
-              (x) =>
-                x.name === "Status" &&
-                x.type.split("|").includes(d["Izvorni status"]),
-            ),
+          keys.includes(key) &&
+            (!id ||
+              (previous?.Modul === d.Modul &&
+                previous?.["Izvorni status"] === key)),
+          "Modul i izvorni status moraju ostati isti.",
         );
+        check(
+          d.Prikaz.length <= 60 && !/[\u0000-\u001f]/.test(d.Prikaz),
+          "Naziv može sadržati najviše 60 znakova u jednom redu.",
+        );
+        const others = await q(
+          "select d from records where kind='Oznake' and d->>'Modul'=$1 and id<>$2",
+          [d.Modul, id],
+        );
+        const fold = (v: string) => v.normalize("NFC").toLocaleLowerCase("bs");
+        check(
+          !others.some(
+            (r) =>
+              r.d["Izvorni status"] === key ||
+              fold(r.d.Prikaz) === fold(d.Prikaz),
+          ) && !keys.some((v) => v !== key && fold(v) === fold(d.Prikaz)),
+          "Status ili naziv već postoji u ovom modulu.",
+        );
+        details = (details || " • " + d.Modul + " / " + key) + " → " + d.Prikaz;
+      }
       if (account) {
         const pwd = d.Lozinka,
           login = d.Korisnik.toLowerCase();
@@ -332,7 +368,8 @@ export async function POST(req: NextRequest) {
         " • " +
         k +
         " #" +
-        result,
+        result +
+        details,
     ]);
     await q("commit");
     return NextResponse.json({ id: result });

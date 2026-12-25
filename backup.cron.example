@@ -1,0 +1,8 @@
+# /etc/cron.d/adproming-demo (Linux, LF)
+PATH=/usr/local/bin:/usr/bin:/bin
+PGHOST=127.0.0.1
+PGPORT=55478
+PGUSER=adbackup
+PGPASSFILE=/etc/adproming/demo.pgpass
+BACKUP_DIR=/var/backups/adproming-demo
+15 2 * * * adbackup /usr/bin/flock -n /var/backups/adproming-demo/backup.lock /usr/bin/node /srv/adproming-demo/backup-hosted.mjs

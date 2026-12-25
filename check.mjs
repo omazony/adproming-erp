@@ -28,6 +28,55 @@ const api = (p, fields) =>
   p.request.post(url + "/api", { headers: { Origin: url }, multipart: fields });
 try {
   const p = await login("admin");
+  await nav(p, "Oznake");
+  const row = p
+    .locator("tbody tr")
+    .filter({ hasText: "Otvoreno" })
+    .filter({ hasText: "Zadaci" });
+  const original = await row.locator("td").last().innerText();
+  const rename = async (value) => {
+    await row.getByText("Uredi").click();
+    assert((await p.locator("[name=Modul]").getAttribute("readonly")) !== null);
+    await p.fill("[name=Prikaz]", value);
+    await p.getByText("Sačuvaj").click();
+    await row.getByText(value, { exact: true }).waitFor();
+  };
+  await rename(tag);
+  try {
+    await p.reload({ waitUntil: "networkidle" });
+    await nav(p, "Zadaci");
+    await p.locator("tbody em").filter({ hasText: tag }).first().waitFor();
+    await p.locator("article header select").selectOption("Otvoreno");
+    await p.locator("tbody tr").first().getByText("Uredi").click();
+    assert.equal(
+      await p.locator("[name=Status] option:checked").innerText(),
+      tag,
+    );
+    assert.equal(await p.locator("[name=Status]").inputValue(), "Otvoreno");
+    await p.getByText("Otkaži").click();
+    const state = await (await api(p, { action: "load" })).json();
+    assert(state.audit.some((a) => a.event.includes(tag)));
+    const entry = state.rows.find(
+      (r) => r.kind === "Oznake" && r.d.Prikaz === tag,
+    );
+    assert.equal(
+      (
+        await api(p, {
+          action: "save",
+          kind: "Oznake",
+          ...entry.d,
+          id: String(entry.id),
+          revision: String(entry.revision),
+          "Izvorni status": "U toku",
+        })
+      ).status(),
+      400,
+    );
+    console.log("Oznake OK");
+  } finally {
+    await nav(p, "Oznake");
+    await rename(original);
+  }
   await nav(p, "Partneri");
   p.on("dialog", (d) => d.accept());
   await p.getByText("Novi zapis", { exact: false }).click();
