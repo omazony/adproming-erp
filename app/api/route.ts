@@ -1,3 +1,5 @@
+import { notices } from "../../notices.mjs";
+import { eur } from "../currency";
 import { guardLeave } from "../leave";
 import { indexAsset, normalize } from "../../assets.mjs";
 import sharp from "sharp";
@@ -145,10 +147,39 @@ export async function POST(req: NextRequest) {
       await q("commit");
       return NextResponse.json({});
     }
-    if (action === "load") {
+    if (action === "load" || action === "notice") {
       const rows = await q(
         "select id,kind,d,ext,revision from records where kind=any($1) order by id desc",
         [allowed],
+      );
+      const worker = (
+        await q("select worker from account_worker where uid=$1", [u.id])
+      )[0]?.worker;
+      const messages = notices(rows, u.role, worker);
+      if (action === "notice") {
+        const key = get("key");
+        const targets = messages.filter((m) => key === "*" || key === m.key);
+        check(targets.length);
+        await q("begin");
+        await q("select id from accounts where id=$1 for update", [u.id]);
+        for (const m of targets) {
+          await q("delete from notice_read where uid=$1 and event_key=$2", [
+            u.id,
+            m.key,
+          ]);
+          if (get("seen") === "1")
+            await q("insert into notice_read(uid,event_key) values($1,$2)", [
+              u.id,
+              m.key,
+            ]);
+        }
+        await q("commit");
+        return NextResponse.json({});
+      }
+      const seen = new Set(
+        (await q("select event_key from notice_read where uid=$1", [u.id])).map(
+          (r) => r.event_key,
+        ),
       );
       if (!admin)
         for (const row of rows)
@@ -166,13 +197,14 @@ export async function POST(req: NextRequest) {
           }
       if (admin)
         for (const a of await q(
-          "select id,login,role,active from accounts order by id",
+          "select id,login,role,active,worker from accounts left join account_worker on uid=id order by id",
         ))
           rows.push({
             id: a.id,
             kind: "Postavke",
             d: {
               Korisnik: a.login,
+              Radnik: a.worker ? String(a.worker) : "",
               Uloga: a.role,
               Status: a.active ? "Aktivan" : "Neaktivan",
             },
@@ -193,6 +225,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         u,
         rows,
+        messages: messages.map((m) => ({ ...m, seen: seen.has(m.key) })),
         audit: admin
           ? await q("select * from audit order by id desc limit 60")
           : [],
@@ -374,9 +407,29 @@ export async function POST(req: NextRequest) {
               args,
             )
           )[0].id;
+        await q("delete from account_worker where uid=$1", [result]);
+        if (d.Radnik)
+          await q("insert into account_worker(uid,worker) values($1,$2)", [
+            result,
+            d.Radnik,
+          ]);
       } else {
         if (k === "Odsustva" || k === "Zaposleni")
           await guardLeave(q, k, id, d, f);
+        if (k === "Zadaci") {
+          const prior = id
+            ? (await q("select d from records where id=$1", [id]))[0].d
+            : null;
+          const assigned = !prior || prior.Radnik !== d.Radnik;
+          const now = new Date().toISOString();
+          d._assigned = assigned ? now : prior._assigned || "";
+          d._completed =
+            d.Status !== "Završeno"
+              ? ""
+              : assigned || prior.Status !== "Završeno"
+                ? now
+                : prior._completed || "";
+        }
         if (k === "Inventar") {
           check(!d.Radnik || d.Predaja, "Unesite datum zaduženja.");
           check(
@@ -489,7 +542,7 @@ export async function POST(req: NextRequest) {
                 [
                   old["Posljednji servis"],
                   old["Opis servisa"],
-                  old["Servis EUR"] && old["Servis EUR"] + " EUR",
+                  old["Servis EUR"] && eur(old["Servis EUR"]),
                   old["Faktura servisa"],
                 ]
                   .filter(Boolean)

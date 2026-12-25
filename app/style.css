@@ -1022,3 +1022,159 @@ body:has(.printing) {
 .docTabs button {
   overflow-wrap: anywhere;
 }
+
+.brand {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3;
+  background: white;
+  border-radius: 8px;
+}
+.mast {
+  align-items: center;
+  gap: 8px;
+}
+.mast .brand {
+  width: 150px;
+}
+.bar .brand {
+  width: min(36vw, 180px);
+}
+.bell {
+  position: relative;
+  background: white;
+  color: #1e5185;
+  padding: 8px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.bell b {
+  position: absolute;
+  right: -4px;
+  top: -5px;
+  color: white;
+  font-size: 12px;
+  min-width: 21px;
+  border-radius: 20px;
+  padding: 2px 4px;
+  background: #b21419;
+}
+.alerts section {
+  padding: 10px 0;
+  border-bottom: 1px solid #dfe8f1;
+}
+.alerts .line {
+  padding: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #1e5185;
+}
+.fresh .line {
+  background: #eaf2fa;
+}
+.alerts form {
+  color: #10263d;
+}
+@media (max-width: 900px) {
+  .desktopBell {
+    display: none;
+  }
+  .bar {
+    padding: 7px 8px;
+    gap: 4px;
+  }
+  .bar small {
+    font-size: 9px;
+  }
+  .bar button {
+    font-size: 13px;
+  }
+  .stats strong {
+    font-size: clamp(14px, 4.3vw, 22px);
+    overflow-wrap: anywhere;
+  }
+  .mast .brand {
+    width: 36%;
+  }
+}
+
+.alerts .line {
+  overflow-wrap: anywhere;
+}
+.alerts input {
+  font-size: 16px;
+}
+.alerts button {
+  white-space: normal;
+}
+.alerts .soft {
+  margin: 0;
+}
+.alerts .line b {
+  max-width: 100%;
+}
+.alerts form {
+  max-height: 90dvh;
+}
+.bar:has(.alerts) {
+  z-index: 30;
+}
+.bar .alerts button {
+  font-size: 14px;
+}
+.stats strong {
+  overflow-wrap: anywhere;
+}
+.bar button.bell {
+  background: #fff;
+  color: #1e5185;
+}
+.bar .alerts button.soft {
+  background: #eaf2fa;
+  color: #1e5185;
+}
+.bar .alerts button.line {
+  background: white;
+  color: #1e5185;
+}
+.bar .alerts .fresh button.line {
+  background: #eaf2fa;
+}
+.stats button:last-child {
+  border-color: #dbe5ee;
+}
+.assetBadge {
+  display: inline-block;
+  padding: 5px 11px;
+  font-weight: 650;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.assetBadge.inUse {
+  color: #08522d;
+  background: #cef3dd;
+}
+.assetBadge.free {
+  color: #4e3900;
+  background: #ffe687;
+}
+.assetBadge.offline {
+  color: #8e1015;
+  background: #ffdcde;
+}
+.taskStats {
+  margin: 16px 0;
+}
+.taskStats > div {
+  padding: 10px 0;
+  border-bottom: 1px solid #dde7f0;
+}
+.taskStats p,
+.taskStats > div {
+  break-inside: avoid;
+}
+.board em {
+  white-space: normal;
+}

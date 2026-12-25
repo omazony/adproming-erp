@@ -54,7 +54,7 @@ try {
   assert.equal((await create("2030-11-01")).status(), 400);
   assert.equal((await api(row)).status(), 400);
   await p.reload({ waitUntil: "networkidle" });
-  await p.click(".bar button");
+  await p.click(".bar [aria-controls=modules]");
   await p.locator("nav button").filter({ hasText: "Zaposleni" }).click();
   await p.locator(".person").filter({ hasText: tag }).click();
   const text = await p.locator(".employee").innerText();

@@ -1,4 +1,6 @@
-﻿import { Avatar } from "./employee";
+import { AssetBadge } from "./badge";
+import { eur } from "./currency";
+import { Avatar } from "./employee";
 import { fields, Row } from "./schema";
 export const tabs = ["Vozila", "Radna oprema", "Alat"];
 export const deadlines = [
@@ -56,7 +58,15 @@ export function Inventory({
           .map(({ name }) => (
             <div key={name}>
               {name}
-              <b>{show(r, name)}</b>
+              <b>
+                {name === "Status" ? (
+                  <AssetBadge status={d.Status} text={show(r, name)} />
+                ) : name.endsWith("EUR") ? (
+                  eur(d[name])
+                ) : (
+                  show(r, name)
+                )}
+              </b>
             </div>
           ))}
       </div>
@@ -73,12 +83,12 @@ export function Inventory({
       {d["Posljednji servis"] && (
         <p>
           {d["Posljednji servis"]} · {d["Opis servisa"]} ·{" "}
-          {d["Servis EUR"] || "—"} EUR
+          {eur(d["Servis EUR"])}
         </p>
       )}
       {linked.map((x) => (
         <p key={x.id}>
-          Finansije · {x.d.Faktura} · {x.d["Iznos EUR"]} EUR ·{" "}
+          Finansije · {x.d.Faktura} · {eur(x.d["Iznos EUR"])} ·{" "}
           {show(x, "Status")}
         </p>
       ))}

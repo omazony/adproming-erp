@@ -26,7 +26,7 @@ try {
       console.log("Protected");
       continue;
     }
-    await p.click(".bar button");
+    await p.click(".bar [aria-controls=modules]");
     await p.locator("nav button").filter({ hasText: "Dokumenti" }).click();
     const tabs = p.locator(".docTabs button");
     assert.equal(await tabs.count(), 8);

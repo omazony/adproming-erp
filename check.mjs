@@ -24,8 +24,8 @@ async function login(user, width = 1440) {
   return p;
 }
 const nav = async (p, name) => {
-  if (await p.locator(".bar button").isVisible())
-    await p.locator(".bar button").click();
+  if (await p.locator(".bar [aria-controls=modules]").isVisible())
+    await p.locator(".bar [aria-controls=modules]").click();
   await p.locator("nav button").filter({ hasText: name }).click();
 };
 const api = (p, fields) =>

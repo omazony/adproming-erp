@@ -1,3 +1,5 @@
+import { TaskStats } from "./tasks";
+import { eur } from "./currency";
 import { LeaveBalance } from "./leave-ui";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -40,7 +42,9 @@ export function PrintReport({
   const hours = all("Radni sati").filter(relevant).filter(inDate);
   const money = all("Finansije").filter(relevant).filter(inDate);
   const sum = (list: Row[], n = "Sati") =>
-    new Intl.NumberFormat("de-DE").format(
+    (n.endsWith("EUR")
+      ? eur
+      : (v: number) => new Intl.NumberFormat("de-DE").format(v))(
       list.reduce((s, r) => s + Math.round(Number(r.d[n] || 0) * 100), 0) / 100,
     );
   const name = (r: Row) => r.d[worker ? "Ime i prezime" : "Naziv"];
@@ -187,7 +191,8 @@ export function PrintReport({
       </section>
       <div className="paper">
         <div className="mast">
-          AD Proming · DEMO <span>{new Date().toLocaleDateString("bs")}</span>
+          <img className="brand" src="/ad-proming.png" alt="AD Proming" /> DEMO{" "}
+          <span>{new Date().toLocaleDateString("bs")}</span>
         </div>
         <h1>{title}</h1>
         {allowedHours && (
@@ -236,12 +241,17 @@ export function PrintReport({
                   <h3>
                     {r.d.Pozicija} · Zaposlen od {r.d["Zaposlen od"]}
                   </h3>
+                  <TaskStats
+                    tasks={all("Zadaci").filter(relevant)}
+                    from={from}
+                    to={to}
+                  />
                   <LeaveBalance worker={r} rows={rows} />
                   {pay && admin && (
                     <p>
                       Osnovna mjesečna plata{" "}
-                      {r.d["Osnovna mjesečna plata EUR"] || "—"} EUR · Satnica{" "}
-                      {r.d["Satnica EUR"] || "—"} EUR
+                      {eur(r.d["Osnovna mjesečna plata EUR"])} · Satnica{" "}
+                      {eur(r.d["Satnica EUR"])}
                     </p>
                   )}
                   {docs && !limited && (
@@ -310,8 +320,8 @@ export function PrintReport({
               [
                 ...items.map((r) => [
                   name(r),
-                  r.d["Vrijednost EUR"],
-                  r.d["Plan EUR"],
+                  eur(r.d["Vrijednost EUR"]),
+                  eur(r.d["Plan EUR"]),
                   ...totals(money.filter((m) => m.d.Projekt === String(r.id))),
                 ]),
                 [

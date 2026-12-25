@@ -1,4 +1,8 @@
 ﻿"use client";
+import { TaskStats, duration, stamp } from "./tasks";
+import { AssetBadge } from "./badge";
+import { eur } from "./currency";
+import { Notifications, Notice } from "./bell";
 import { Fund, Days } from "./leave-ui";
 import { expiry, matches, DocumentFilters } from "./documents";
 import { Inventory, tabs, deadlines } from "./inventory";
@@ -8,6 +12,7 @@ import { Avatar, Employee } from "./employee";
 import { useEffect, useState } from "react";
 import { statusKeys, fields, visible, links, Row } from "./schema";
 type State = {
+  messages: Notice[];
   rows: Row[];
   u: { id: number; login: string; role: string };
   labels: Row[];
@@ -18,14 +23,11 @@ const home = "Kontrolna ploča",
 const today = new Date().toISOString().slice(0, 10);
 const fmt = (n: number) =>
   new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(n / 100);
-const money = (n: number) => fmt(n) + " €";
+const money = (n: number) => eur(n / 100);
 const first = (r: Row) => r.d[fields(r.kind)[0].name] || "";
-const brand = (
-  <h2>
-    <i>AD</i> Proming
-  </h2>
-);
+const brand = <img className="brand" alt="AD Proming" src="/ad-proming.png" />;
 export default function Page() {
+  const [focus, focusOn] = useState(0);
   const [docFilters, setDocs] = useState<Record<string, string>>({});
   const [tab, setTab] = useState("Vozila");
   const [printing, printId] = useState<number | null>(null);
@@ -41,6 +43,7 @@ export default function Page() {
     [status, filter] = useState("");
   function nav(m: string) {
     changePassword(false);
+    focusOn(0);
     setDocs({});
     selectPerson(0);
     toggle(false);
@@ -99,6 +102,13 @@ export default function Page() {
   useEffect(() => {
     void send("load");
   }, []);
+  useEffect(() => {
+    if (!s || busy || edit || password || printing !== null) return;
+    const refresh = setInterval(() => {
+      if (!document.hidden) void send("load");
+    }, 60000);
+    return () => clearInterval(refresh);
+  }, [s, busy, edit, password, printing]);
   function download(blob: Blob, name: string) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -147,6 +157,26 @@ export default function Page() {
     k === "Zaposleni"
       ? rows.find((r) => r.kind === k && r.id === person)
       : undefined;
+  const bell = (
+    <Notifications
+      items={s.messages}
+      mark={async (key, seen) => {
+        const f = new FormData();
+        f.set("key", key);
+        f.set("seen", seen ? "1" : "0");
+        await send("notice", f);
+      }}
+      visit={(n) => {
+        nav(n.kind);
+        const r = rows.find((x) => x.kind === n.kind && x.id === n.id);
+        if (!r) return;
+        if (n.kind === "Inventar") {
+          setTab(r.d.Grupa);
+          selectPerson(r.id);
+        } else focusOn(n.id);
+      }}
+    />
+  );
   const menu = [home, ...visible(u.role), ...(limited ? [] : [report])];
   const all = (m: string) => rows.filter((r) => r.kind === m);
   const ref = (kind: string, id: string) =>
@@ -166,6 +196,12 @@ export default function Page() {
             ) / 100,
           )
         : "—";
+    if (r.kind === "Zadaci") {
+      if (n === "Dodijeljeno") return stamp(r.d._assigned);
+      if (n === "Završeno")
+        return r.d.Status === "Završeno" ? stamp(r.d._completed) : "—";
+      if (n === "Proteklo") return duration(r);
+    }
     if (n === "Važenje") return expiry(r.d.Ističe);
     if (r.kind === "Zaposleni" && n === "Projekt" && !r.d.Projekt)
       return "Nije raspoređen";
@@ -209,19 +245,19 @@ export default function Page() {
     const d: Record<string, string> = {
       Grupa: key,
       Naziv: first(r),
-      Sati: fmt(sum(hs, "Sati")),
-      Odobreno: fmt(
+      Sati: String(sum(hs, "Sati") / 100),
+      Odobreno: String(
         sum(
           hs.filter((x) => x.d.Status === "Odobreno"),
           "Sati",
-        ),
+        ) / 100,
       ),
     };
     if (project)
       Object.assign(d, {
-        "Prihod EUR": fmt(a),
-        "Trošak EUR": fmt(b),
-        "Razlika EUR": fmt(a - b),
+        "Prihod EUR": String(a / 100),
+        "Trošak EUR": String(b / 100),
+        "Razlika EUR": String((a - b) / 100),
         "Vrijednost EUR": r.d["Vrijednost EUR"],
         "Plan EUR": r.d["Plan EUR"],
       });
@@ -271,10 +307,12 @@ export default function Page() {
               (!limited ||
                 !["Vrijednost EUR", "Plan EUR", "Naručilac"].includes(n)),
           );
+  if (k === "Zadaci") cols.push("Dodijeljeno", "Završeno", "Proteklo");
   if (k === "Odsustva") cols.push("Sati");
   if (k === "Dokumenti") cols.splice(2, 0, "Važenje");
   const list = records.filter(
     (r) =>
+      (!focus || focus === r.id) &&
       (k !== "Dokumenti" || matches(r, docFilters)) &&
       (!status || status === r.d.Status) &&
       cols.some((n) => show(r, n).toLowerCase().includes(query.toLowerCase())),
@@ -356,6 +394,7 @@ export default function Page() {
         </button>
         {brand}
         <small>DEMO</small>
+        {bell}
       </div>
       {drawer && (
         <button
@@ -387,6 +426,7 @@ export default function Page() {
             )}
           </div>
           <div>
+            <span className="desktopBell">{bell}</span>
             {u.login} · {u.role}{" "}
             <button
               className="soft"
@@ -538,6 +578,9 @@ export default function Page() {
         ) : (
           <>
             <article>
+              {focus !== 0 && (
+                <button onClick={() => focusOn(0)}>Prikaži sve</button>
+              )}
               {k === "Dokumenti" && (
                 <DocumentFilters
                   docs={records}
@@ -618,6 +661,9 @@ export default function Page() {
                 </p>
               )}
               {k === "Zadaci" && (
+                <TaskStats tasks={list} name={(r) => show(r, "Radnik")} />
+              )}
+              {k === "Zadaci" && (
                 <div className="board">
                   {["Otvoreno", "U toku", "Završeno"].map((st) => (
                     <section key={st}>
@@ -642,7 +688,7 @@ export default function Page() {
                                   : ""
                               }
                             >
-                              {r.d.Rok}
+                              Rok {r.d.Rok} · Proteklo {duration(r)}
                             </em>
                           </button>
                         ))}
@@ -769,7 +815,16 @@ export default function Page() {
                                 {first(r)}
                               </button>
                             ) : n === "Status" ? (
-                              <em>{show(r, n)}</em>
+                              k === "Inventar" ? (
+                                <AssetBadge
+                                  status={r.d.Status}
+                                  text={show(r, n)}
+                                />
+                              ) : (
+                                <em>{show(r, n)}</em>
+                              )
+                            ) : n.endsWith("EUR") ? (
+                              eur(r.d[n])
                             ) : (
                               show(r, n) || "—"
                             )}

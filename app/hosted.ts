@@ -1,3 +1,5 @@
+import { taskDemo } from "../task-demo.mjs";
+import { noticeTables } from "../notices.mjs";
 import { leaveDemo } from "../leave-demo.mjs";
 import { migrateDocs } from "../documents-demo.mjs";
 import { assetTable, migrateAssets } from "../assets.mjs";
@@ -16,6 +18,7 @@ const tables = [
   "audit(id int auto_increment primary key,at_time datetime default current_timestamp,actor varchar(64),event text)",
   "demo_version(id int primary key)",
   assetTable,
+  ...noticeTables,
 ];
 function adapter(c: PoolConnection) {
   return {
@@ -119,6 +122,7 @@ async function initialize() {
     await migrateAssets(db);
     await migrateDocs(db);
     await leaveDemo(db);
+    await taskDemo(db);
     await c.commit();
   } catch (e) {
     await c.rollback();

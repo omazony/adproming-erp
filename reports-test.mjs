@@ -29,8 +29,8 @@ try {
       continue;
     }
     const nav = async (name) => {
-      if (await p.locator(".bar button").isVisible())
-        await p.click(".bar button");
+      if (await p.locator(".bar [aria-controls=modules]").isVisible())
+        await p.click(".bar [aria-controls=modules]");
       await p
         .locator("nav button:not(.group)")
         .filter({ hasText: name })

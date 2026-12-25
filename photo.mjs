@@ -29,7 +29,7 @@ try {
       .id,
   );
   await p.reload({ waitUntil: "networkidle" });
-  await p.locator(".bar button").click();
+  await p.locator(".bar [aria-controls=modules]").click();
   await p.locator("nav button").filter({ hasText: "Zaposleni" }).click();
   await p.locator(".person").filter({ hasText: name }).click();
   for (const format of ["png", "jpeg", "webp", "remove"]) {

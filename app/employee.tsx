@@ -1,3 +1,6 @@
+import { TaskStats } from "./tasks";
+import { AssetBadge } from "./badge";
+import { eur } from "./currency";
 import { LeaveBalance } from "./leave-ui";
 import { expiry } from "./documents";
 import { useState, useEffect } from "react";
@@ -95,7 +98,7 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
             .map((n) => (
               <div key={n}>
                 {n}
-                <b>{row.d[n] || "—"}</b>
+                <b>{n.endsWith("EUR") ? eur(row.d[n]) : row.d[n] || "—"}</b>
               </div>
             ))}
         </div>
@@ -151,6 +154,9 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
         )}
       </article>
       <article>
+        <TaskStats tasks={linked("Zadaci")} from={from} to={to} />
+      </article>
+      <article>
         <h3>Aktivna zaduženja</h3>
         {linked("Inventar")
           .filter((r) => !r.d.Povrat)
@@ -165,10 +171,10 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
                 {r.d.Grupa} · {r.d.Registracija || r.d["Serijski broj"]} ·{" "}
                 {r.d.Predaja}
                 <br />
-                {show(r, "Status")}{" "}
+                <AssetBadge status={r.d.Status} text={show(r, "Status")} />{" "}
                 {edit &&
                   r.d["Nabavna cijena EUR"] &&
-                  r.d["Nabavna cijena EUR"] + " EUR"}
+                  eur(r.d["Nabavna cijena EUR"])}
               </span>
             </button>
           ))}
