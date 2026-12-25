@@ -1,4 +1,6 @@
 ﻿export default {
+  distDir: process.env.DEMO_BUILD || ".next",
+  serverExternalPackages: ["mysql2"],
   devIndicators: false,
   poweredByHeader: false,
   async headers() {

@@ -1,4 +1,5 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { hosted } from "../hosted";
+import { NextRequest, NextResponse } from "next/server";
 import { Pool } from "pg";
 import { readFileSync } from "node:fs";
 import {
@@ -8,13 +9,30 @@ import {
   createHash,
 } from "node:crypto";
 import { statusKeys, visible, fields, links } from "../schema";
-const pool = new Pool({
-  host: "127.0.0.1",
-  port: 55478,
-  user: "adweb",
-  password: readFileSync(".local/webpass", "utf8"),
-  database: "adproming_demo",
-});
+let pool: Pool;
+async function connect() {
+  if (process.env.AD_HOSTED === "mysql-demo") return hosted();
+  pool ??= new Pool({
+    host: "127.0.0.1",
+    port: 55478,
+    user: "adweb",
+    password: readFileSync(".local/webpass", "utf8"),
+    database: "adproming_demo",
+  });
+  return pool.connect();
+}
+export async function GET() {
+  try {
+    const db = await connect();
+    db.release();
+    return NextResponse.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 503 });
+  }
+}
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const rand = () => randomBytes(32).toString("hex");
 const pass = (s: string) => {
@@ -35,7 +53,8 @@ export async function POST(req: NextRequest) {
     return error("Pristup odbijen", 403);
   if (Number(req.headers.get("content-length") ?? Infinity) > 5500000)
     return error("Prevelik zahtjev");
-  const db = await pool.connect();
+  const db = await connect().catch(() => null);
+  if (!db) return error("Baza nije dostupna.", 503);
   const q = async (sql: string, args: unknown[] = []) =>
     (await db.query(sql, args)).rows;
   try {
