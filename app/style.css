@@ -65,7 +65,7 @@ button {
 }
 button:hover {
   filter: brightness(0.94);
-  box-shadow: 0 0 0 2px #b21419;
+  box-shadow: none;
 }
 button:disabled {
   opacity: 0.6;
@@ -100,7 +100,7 @@ header,
   flex-wrap: wrap;
 }
 header {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 h1,
 h3 {
@@ -656,8 +656,8 @@ input[type="checkbox"] {
     gap: 8px;
   }
 }
-﻿ aside {
-  background: linear-gradient(165deg, #1e5185, #112e4e);
+aside {
+  background: #112e4e;
   scrollbar-width: none;
   padding: 18px 14px;
 }
@@ -694,7 +694,7 @@ nav .group {
 .stats button {
   position: relative;
   border-top: 1px solid #dce6ef !important;
-  box-shadow: 0 3px 12px #10263d05;
+  box-shadow: none;
 }
 .stats svg {
   display: block;
@@ -816,7 +816,7 @@ nav .group {
     overflow-wrap: normal;
   }
 }
-﻿ .stats button:last-child {
+.stats button:last-child {
   border-color: #dce6ef;
 }
 .facts div:nth-child(2) {
@@ -1917,5 +1917,191 @@ nav button svg[aria-label="Zaključano"] {
   }
   .reportTable table {
     table-layout: auto;
+  }
+}
+
+/* List controls, navigation and compact summaries */
+.shell nav .on {
+  background: #244d75;
+  color: white;
+  box-shadow: inset 3px 0 #ef4650;
+}
+.shell nav button:not(.on):hover {
+  background: #1b3c5d;
+}
+.shell main > header > div:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.shell main > header small {
+  flex-basis: 100%;
+}
+.shell main h1 {
+  margin: 0;
+}
+.shell article, .shell .stats button {
+  border-radius: 10px;
+  box-shadow: none;
+}
+.shell article > header:has(input[placeholder]) {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.shell article > header:has(input[placeholder]) > span {
+  margin-right: auto;
+  font-size: 13px;
+  color: #486279;
+}
+.shell article > header input[placeholder] {
+  width: min(100%, 19rem);
+}
+.shell .stats {
+  border: 1px solid #dce6ef;
+  border-radius: 10px;
+  overflow: hidden;
+  gap: 1px;
+  background: #dce6ef;
+}
+.shell .stats button {
+  border: none !important;
+  border-radius: 0;
+  background: white;
+  padding: 14px 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.shell .stats button:focus-visible {
+  outline-offset: -3px;
+}
+.shell .stats strong {
+  margin-top: 4px;
+}
+.shell .alerts form section {
+  border: 0;
+  border-bottom: 1px solid #dbe5ee;
+  border-radius: 0;
+  margin: 0;
+  padding: 10px 10px 4px 30px;
+  gap: 0;
+}
+.shell .alerts form section.fresh {
+  background: #f3f8fd;
+}
+.shell .alerts form > button {
+  margin-bottom: 12px;
+}
+.shell .alerts form section button.soft {
+  padding: 0;
+}
+.shell .alerts form section button.line {
+  gap: 2px;
+}
+@media (min-width: 640px) {
+  .shell .alerts form section button.line {
+    grid-template-columns: minmax(0,1fr) auto;
+    column-gap: 12px;
+  }
+  .shell .alerts time {
+    grid-area: 1/2;
+  }
+  .shell .alerts section .line span {
+    grid-column: 1/-1;
+  }
+  .shell .stats {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+}
+@media (min-width: 901px) {
+  .shell main {
+    padding: 26px clamp(18px,2vw,36px) 110px;
+  }
+  .shell .scroll td, .shell .scroll th {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  .shell .scroll td .person {
+    min-width: 13rem;
+    padding: 2px 0;
+    overflow-wrap: normal;
+    font-size: 14px;
+  }
+  .shell .scroll tr:hover {
+    background: #f4f8fc;
+  }
+  .shell .taskStats:has(+ .board) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(335px,1fr));
+    column-gap: 20px;
+  }
+  .shell .taskStats h3 {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 900px) {
+  .shell article > header:has(input[placeholder]) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(104px,42%);
+  }
+  .shell article > header input[placeholder] {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .shell article > header:has(input[placeholder]) select {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .shell article > header:has(input[placeholder]) button {
+    padding-inline: 10px;
+  }
+  .shell .stats button {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .shell .stats svg {
+    float: right;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
+  .shell .stats strong {
+    clear: both;
+    font-size: clamp(16px,4vw,22px);
+  }
+  .shell .scroll tr {
+    border-radius: 8px;
+  }
+}
+@media (min-width: 600px) and (max-width: 900px) {
+  .shell article > header:has(input[placeholder]) {
+    display: flex;
+  }
+  .shell article > header input[placeholder] {
+    flex: 1 1 180px;
+    min-width: 160px;
+  }
+  .shell article > header:has(input[placeholder]) select {
+    flex: 0 1 142px;
+  }
+  .shell article > header:has(input[placeholder]) button {
+    flex: none;
+  }
+}
+@media (max-width: 639px) {
+  .shell .stats:has(button:nth-child(3):last-child) button:last-child {
+    grid-column: 1/-1;
+  }
+  .shell main > header {
+    margin-bottom: 12px;
+  }
+  .shell main > header > div:first-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .shell .scroll td {
+    padding-block: 7px;
   }
 }
