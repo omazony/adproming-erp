@@ -455,15 +455,22 @@ export default function Page() {
       <em className={due(r) < today ? "late" : ""}>{due(r)}</em>
     </button>
   );
+  const homeLogo = (
+    <button
+      type="button"
+      aria-label={home}
+      disabled={!menu.includes(home)}
+      onClick={() => nav(home)}
+      style={{ display: "block", minHeight: 44, minWidth: 0, padding: 0, background: "transparent" }}
+    >
+      <img className="brand outlineLogo" src="/outline.png" alt="AD Proming" />
+    </button>
+  );
   return (
     <div className="shell">
       <div className="bar">
         {bell}
-        <img
-          className="brand outlineLogo"
-          src="/outline.png"
-          alt="AD Proming"
-        />
+        {homeLogo}
         <small>DEMO</small>
         <button
           aria-expanded={drawer}
@@ -484,11 +491,7 @@ export default function Page() {
         <button className="close" onClick={() => toggle(false)}>
           Zatvori ×
         </button>
-        <img
-          className="brand outlineLogo"
-          src="/outline.png"
-          alt="AD Proming"
-        />
+        {homeLogo}
         <small>DEMO · TESTNI PODACI</small>
         <Menu menu={menu} current={k} nav={nav} />
       </aside>
