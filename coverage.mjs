@@ -25,7 +25,32 @@ try {
           .locator("nav button:not(.group)")
           .filter({ hasText: name })
           .click();
-        await p.locator("h1").getByText(name, { exact: true }).count();
+        await p
+          .getByRole("heading", { level: 1, name: name.trim(), exact: true })
+          .waitFor();
+        if (user === "admin" && width === 390 && !name.includes("Kontrolna")) {
+          const search = p.locator('input[placeholder^="Pretra"]').first();
+          const csv = async () => {
+            const dl = p.waitForEvent("download");
+            await p
+              .locator("button")
+              .filter({ hasText: "CSV" })
+              .first()
+              .click();
+            return fs
+              .readFileSync(await (await dl).path(), "utf8")
+              .trim()
+              .split("\r\n");
+          };
+          const full = await csv();
+          await search.fill("zz-QA-no-results-" + Date.now());
+          const empty = await csv();
+          await search.fill("");
+          assert(
+            full.length > 1 && empty.length === 1 && full[0] === empty[0],
+            name,
+          );
+        }
         const check = async () => {
           const bad = await p.evaluate(() => [
             document.documentElement.scrollWidth - innerWidth,

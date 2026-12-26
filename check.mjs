@@ -49,7 +49,11 @@ try {
   try {
     await p.reload({ waitUntil: "networkidle" });
     await nav(p, "Zadaci");
-    await p.locator("tbody em").filter({ hasText: tag }).first().waitFor();
+    await p
+      .locator("tbody .statusBadge")
+      .filter({ hasText: tag })
+      .first()
+      .waitFor();
     await p.locator("article header select").selectOption("Otvoreno");
     await p.locator("tbody tr").first().getByText("Uredi").click();
     assert.equal(
@@ -105,16 +109,55 @@ try {
   const dl = m.waitForEvent("download");
   await m.getByText("CSV ↓").click();
   const csv = fs.readFileSync(await (await dl).path(), "utf8");
-  assert(
-    csv.includes("Savinja") && csv.includes('"64"') && csv.includes('"60"'),
-  );
-  console.log("CRUD, CSV, persistence OK");
+
   const { rows } = await (await api(m, { action: "load" })).json();
+  for (const item of rows.filter((r) =>
+    ["Projekti", "Zaposleni"].includes(r.kind),
+  )) {
+    const project = item.kind === "Projekti",
+      ref = project ? "Projekt" : "Radnik",
+      name = item.d[project ? "Naziv" : "Ime i prezime"];
+    const linked = rows.filter((x) => x.d[ref] === String(item.id));
+    const total = (key, filter) =>
+      String(
+        linked
+          .filter(filter)
+          .reduce((n, r) => n + Math.round(Number(r.d[key]) * 100), 0) / 100,
+      );
+    const hours = (x) => x.kind === "Radni sati";
+    const cells = [
+      ref,
+      name,
+      total("Sati", hours),
+      total("Sati", (x) => hours(x) && x.d.Status === "Odobreno"),
+    ];
+    if (project) {
+      const sums = ["Prihod", "Trošak"].map((t) =>
+        total("Iznos EUR", (x) => x.kind === "Finansije" && x.d.Tip === t),
+      );
+      cells.push(
+        ...sums,
+        String(Math.round((Number(sums[0]) - Number(sums[1])) * 100) / 100),
+        item.d["Vrijednost EUR"],
+        item.d["Plan EUR"],
+      );
+    }
+    assert(
+      csv.includes(
+        cells.map((v) => '"' + v.replaceAll('"', '""') + '"').join(";"),
+      ),
+      "CSV " + ref + " #" + item.id,
+    );
+  }
+  console.log("CRUD, CSV, persistence OK");
   for (const kind of new Set(rows.map((x) => x.kind))) {
     if (["Postavke", "Oznake"].includes(kind)) continue;
     if (["Plate", "Refundacije"].includes(kind)) continue;
     const row = rows.find((x) => x.kind === kind);
     const data = { action: "save", kind, ...row.d };
+    for (const n in data) if (n.startsWith("_")) delete data[n];
+    if (kind === "Radni sati") data.Datum = "2016-05-15";
+    if (kind === "Finansije") data.Faktura = "QA-" + Date.now();
     if (kind === "Odsustva") Object.assign(data, { Status: "Odbijeno" });
     if (kind === "Inventar")
       Object.assign(data, {
@@ -139,6 +182,39 @@ try {
         ).status(),
         400,
       );
+      const paper = await b.newPage();
+      await paper.setContent("<h1>DEMO QA</h1>");
+      const pdf = await paper.pdf({ format: "A4" });
+      await paper.close();
+      for (const extra of [
+        { name: "qa.pdf", mimeType: "application/pdf", buffer: pdf },
+        {
+          name: "qa.jpg",
+          mimeType: "image/jpeg",
+          buffer: await sharp(file.buffer).jpeg().toBuffer(),
+        },
+      ]) {
+        const result = await (await api(m, { ...data, file: extra })).json();
+        assert(result.id);
+        const id = String(result.id);
+        try {
+          const response = await api(m, { action: "file", id });
+          assert.match(response.headers()["cache-control"], /no-store/);
+          assert.deepEqual(await response.body(), extra.buffer);
+        } finally {
+          assert(
+            (
+              await api(m, {
+                action: "delete",
+                kind,
+                id,
+                revision: "1",
+                confirm: "DA",
+              })
+            ).ok(),
+          );
+        }
+      }
       data.file = file;
     }
     const result = await (await api(m, data)).json();
@@ -161,7 +237,12 @@ try {
         })
       ).ok(),
     );
-    console.log(kind, "OK");
+    const state = await (await api(m, { action: "load" })).json();
+    assert(!state.rows.some((x) => String(x.id) === id && x.kind === kind));
+    assert(
+      state.audit.filter((x) => x.event.includes(kind + " #" + id)).length >= 3,
+    );
+    console.log(kind, "CRUD+audit OK");
   }
   const partner = rows.find(
     (r) =>
