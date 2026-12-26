@@ -2144,7 +2144,7 @@ nav button svg[aria-label="Zaključano"] {
 }
 .viewBody legend {font-weight:600;padding-right:10px}
 .viewBody fieldset label {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
-.viewBody fieldset input {width:18px;height:18px;min-height:18px;min-width:18px;accent-color:#1e5185}
+.viewBody fieldset input {appearance:none;width:44px;height:44px;min-width:44px;min-height:44px;flex:none;padding:0;display:grid;place-items:center;border:0;background:transparent}.viewBody fieldset input:before{content:"";width:18px;height:18px;border:1px solid #7492ad;border-radius:4px;display:grid;place-items:center}.viewBody fieldset input:checked:before{content:"✓";color:white;background:#1e5185}.viewBody fieldset input:disabled{opacity:.6}.viewBody fieldset label{overflow-wrap:anywhere}
 .recordGrid .expandRow {display:none}
 .recordGrid th button {
   display:flex;align-items:center;gap:6px;
@@ -2161,4 +2161,66 @@ nav button svg[aria-label="Zaključano"] {
   .recordGrid tr:not(.expandedRow) .secondaryCell {display:none}
   .recordGrid td.expandRow {display:flex;order:1}
   .recordGrid td.expandRow button {color:#174875;background:#f2f7fb}
+}
+
+.recordFrame {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+}
+.recordDetail,.recordRail,.profileKpis > * {min-width:0;overflow-wrap:anywhere}
+.recordRail {display:none}
+@media(min-width:1160px) {
+  .recordFrame {grid-template-columns:minmax(190px,23%) minmax(0,1fr);gap:18px;align-items:start}
+  .recordRail {
+    display:grid;
+    position:sticky;
+    top:18px;
+    max-height:calc(100vh - 50px);
+    overflow-y:auto;
+    border:1px solid #dae5ef;
+    border-radius:10px;
+    background:white;
+  }
+  .recordRail > b {padding:14px;color:#486279;font-size:14px}
+  .recordRail button {
+    border-radius:0;
+    background:white;
+    color:#173c60;
+    border-top:1px solid #e5edf4;
+    text-align:left;
+    outline-offset:-3px;
+  }
+  .recordRail button span {display:block;font-size:13px;font-weight:400;margin-top:4px;color:#486279}
+  .recordRail [aria-current] {background:#eaf3fc;box-shadow:inset 3px 0 #1e5185}
+}
+.recordDetail .identity {color:#123352;margin-bottom:16px}
+.recordDetail .identity svg {flex-shrink:0}
+.recordDetail h2 {font-size:clamp(19px,2vw,26px)}
+.recordDetail .identity .avatar {width:60px;height:60px;font-size:20px}
+.profileKpis {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));
+  gap:1px;
+  background:#dbe6ef;
+  border:1px solid #dbe6ef;
+  border-radius:8px;
+  overflow:hidden;
+  margin-block:14px;
+}
+.profileKpis > div,.profileKpis > button {padding:12px;font-size:13px;color:#49627b;background:#f6f9fc;border-radius:0;text-align:left}
+.profileKpis > button {outline-offset:-3px}
+.profileKpis b {display:block;color:#102f50;margin-top:4px;font-size:17px}
+.sections {display:flex;gap:4px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid #d9e6f0}
+.sections button {color:#465f76;background:white;border-radius:0;font-size:14px;padding:9px 12px}
+.sections button[aria-pressed=true] {color:#174d81;background:#f0f6fc;box-shadow:inset 0 -3px #1e5185}
+.detailLine,.lane {display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.detailLine {padding-block:12px;border-bottom:1px solid #e3edf4}
+.kanban .line {font-size:14px;padding:12px;line-height:1.5;color:#324f68;border:1px solid #dbe6ef}
+.kanban .line span {overflow-wrap:anywhere}
+.kanban .line em {font-size:12px;text-align:left}
+@media(max-width:480px){
+ .profileKpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .profileKpis > div {padding:9px}
+ .profileKpis b {font-size:15px}
+ .sections button {padding:8px}
 }

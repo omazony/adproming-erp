@@ -85,7 +85,9 @@ try {
     await p.getByText("Sva gradilišta", { exact: true }).click();
     await p.waitForTimeout(500);
     await p.locator(".sitePin").first().click({ timeout: 3500 });
-    await p.waitForSelector("input[type=date]");
+    await p.waitForSelector(".projectCard");
+    await p.locator(".pdf").click();
+    await p.waitForSelector(".printing input[type=date]");
     assert(!external.length);
     console.log(s.u.role, "zoom +/-, city, local layers, click OK");
   }

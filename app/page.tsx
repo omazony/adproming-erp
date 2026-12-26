@@ -1,4 +1,5 @@
 ﻿"use client";
+import { ProjectCard, RecordFrame, Sections } from "./profile";
 import { defaults, orderRows, SortTitle, ViewControls } from "./grid-view";
 import {
   LockKeyhole,
@@ -18,7 +19,7 @@ import { Inventory, tabs, deadlines } from "./inventory";
 import { PrintReport } from "./print";
 import { Charts, Menu, Icon } from "./charts";
 import { Avatar, Employee } from "./employee";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { statusKeys, fields, visible, links, Row } from "./schema";
 import { Quick, Desk } from "./quick";
 import { Goal, Annual } from "./annual";
@@ -47,6 +48,8 @@ const money = (n: number) => eur(n / 100);
 const first = (r: Row) => r.d[fields(r.kind)[0].name] || "";
 const brand = <img className="brand" alt="AD Proming" src="/ad-proming.png" />;
 export default function Page() {
+  const listPosition = useRef({ y: 0, top: 0, left: 0 });
+  const [kanban, boardMode] = useState(false);
   const [bills, billMode] = useState(false),
     [paid, payment] = useState("");
   const [focus, focusOn] = useState(0);
@@ -69,6 +72,9 @@ export default function Page() {
   const [view, changeView] = useState(defaults),
     [expanded, expand] = useState(0);
   function nav(m: string) {
+    boardMode(false);
+    printId(null);
+    listPosition.current = { y: 0, top: 0, left: 0 };
     changeView(defaults);
     expand(0);
     setQuick(false);
@@ -199,10 +205,34 @@ export default function Page() {
     k === "Inventar"
       ? rows.find((r) => r.kind === k && r.id === person)
       : undefined;
-  const selected =
-    k === "Zaposleni"
-      ? rows.find((r) => r.kind === k && r.id === person)
-      : undefined;
+  const selected = ["Zaposleni", "Projekti"].includes(k)
+    ? rows.find((r) => r.kind === k && r.id === person)
+    : undefined;
+  const can = (m: string) =>
+    !locked(m) &&
+    visible(
+      u.role === "Standard" && s.moduleRights ? "Admin" : u.role,
+    ).includes(m) &&
+    (!["Plate", "Refundacije"].includes(m) || admin);
+  function detail(id: number) {
+    const grid = document.querySelector(".recordGrid");
+    if (!person)
+      listPosition.current = {
+        y: window.scrollY,
+        top: grid?.scrollTop || 0,
+        left: grid?.scrollLeft || 0,
+      };
+    selectPerson(id);
+    window.scrollTo(0, 0);
+  }
+  function returnToList() {
+    selectPerson(0);
+    requestAnimationFrame(() => {
+      const { y, top, left } = listPosition.current;
+      document.querySelector(".recordGrid")?.scrollTo(left, top);
+      window.scrollTo(0, y);
+    });
+  }
   const bell = (
     <Notifications
       items={s.messages}
@@ -514,6 +544,7 @@ export default function Page() {
       <em className={due(r) < today ? "late" : ""}>{due(r)}</em>
     </button>
   );
+  const dashboardTasks = all("Zadaci").filter((r) => r.d.Status !== "Završeno");
   const homeLogo = (
     <button
       type="button"
@@ -633,7 +664,9 @@ export default function Page() {
             </small>
             <h1>{k}</h1>
             {!denied &&
+              !limited &&
               !locked(report) &&
+              (can("Projekti") || can("Zaposleni")) &&
               [report, "Zaposleni", "Projekti"].includes(k) && (
                 <button
                   className="soft pdf"
@@ -721,19 +754,56 @@ export default function Page() {
           </article>
         ) : (
           <>
-            {limited && [home, "Projekti", "Zadaci"].includes(k) && (
-              <Work
-                rows={rows}
-                grants={s.grants}
-                team={s.team}
-                send={send}
-                busy={busy}
-                hours={() => {
-                  choose(0);
-                  setQuick("review");
-                }}
-              />
+            {k === home && (limited || s.moduleRights) && (
+              <article className="workSummary">
+                <h3>Moj pregled</h3>
+                <div className="profileKpis">
+                  {["Projekti", "Zadaci", "Inventar", "Dokumenti"]
+                    .filter(can)
+                    .map((m) => (
+                      <button className="soft" key={m} onClick={() => nav(m)}>
+                        {m === "Zadaci" ? "Otvoreni zadaci" : m}
+                        <b>
+                          {m === "Zadaci"
+                            ? dashboardTasks.length
+                            : all(m).length}
+                        </b>
+                      </button>
+                    ))}
+                  {!!s.quick?.queue.length && (
+                    <button
+                      onClick={() => {
+                        choose(0);
+                        setQuick("review");
+                      }}
+                    >
+                      Čeka odobrenje<b>{s.quick.queue.length}</b>
+                    </button>
+                  )}
+                </div>
+                {can("Zadaci") &&
+                  dashboardTasks
+                    .slice()
+                    .sort((a, b) => a.d.Rok.localeCompare(b.d.Rok))
+                    .slice(0, 3)
+                    .map(shortcut)}
+              </article>
             )}
+            {limited &&
+              !selected &&
+              [home, "Projekti", "Zadaci"].includes(k) && (
+                <Work
+                  rows={rows}
+                  grants={s.grants}
+                  team={s.team}
+                  send={send}
+                  busy={busy}
+                  hours={() => {
+                    choose(0);
+                    setQuick("review");
+                  }}
+                />
+              )}
             {!limited && !locked("Finansije") && k === home && (
               <Annual
                 rows={finance}
@@ -768,19 +838,40 @@ export default function Page() {
                 edit={canEdit ? () => open(item) : undefined}
               />
             ) : selected ? (
-              <Employee
-                row={selected}
-                asset={(r) => {
-                  nav("Inventar");
-                  setTab(r.d.Grupa);
-                  selectPerson(r.id);
-                }}
-                rows={rows}
-                show={show}
-                back={() => selectPerson(0)}
-                edit={canEdit ? open : undefined}
-                file={(r) => send("file", undefined, r)}
-              />
+              <RecordFrame
+                list={list}
+                current={selected}
+                name={first}
+                choose={detail}
+              >
+                {k === "Projekti" ? (
+                  <ProjectCard
+                    key={selected.id}
+                    row={selected}
+                    rows={rows}
+                    can={can}
+                    show={show}
+                    back={returnToList}
+                    edit={canEdit ? () => open(selected) : undefined}
+                  />
+                ) : (
+                  <Employee
+                    key={selected.id}
+                    can={can}
+                    row={selected}
+                    asset={(r) => {
+                      nav("Inventar");
+                      setTab(r.d.Grupa);
+                      selectPerson(r.id);
+                    }}
+                    rows={rows}
+                    show={show}
+                    back={returnToList}
+                    edit={canEdit ? open : undefined}
+                    file={(r) => send("file", undefined, r)}
+                  />
+                )}
+              </RecordFrame>
             ) : k === home ? (
               <div className="panels">
                 {!!s.quick?.own.length && (
@@ -798,7 +889,7 @@ export default function Page() {
                   <Charts hours={hours} label={label} />
                 )}
                 <article>
-                  <h3>Pregled gradilišta</h3>
+                  {can("Projekti") && <h3>Pregled gradilišta</h3>}
                   {projects.map((r) => (
                     <button
                       key={r.id}
@@ -847,7 +938,7 @@ export default function Page() {
                     .sort((a, b) => due(a).localeCompare(due(b)))
                     .map(shortcut)}
                 </article>
-                {!limited && (
+                {can("Dokumenti") && (
                   <article>
                     <h3>Isticanje dokumenata</h3>
                     {upcoming
@@ -942,7 +1033,7 @@ export default function Page() {
                     />
                   )}
                   {k === "Projekti" && (
-                    <ProjectMap sites={list} show={show} open={printId} />
+                    <ProjectMap sites={list} show={show} open={detail} />
                   )}
                   {admin &&
                     ["Finansije", "Plate", "Refundacije"].includes(k) && (
@@ -1074,13 +1165,25 @@ export default function Page() {
                     </p>
                   )}
                   {k === "Zadaci" && (
-                    <TaskStats tasks={list} name={(r) => show(r, "Radnik")} />
+                    <>
+                      <Sections
+                        names={["Lista", "Kanban"]}
+                        active={kanban ? "Kanban" : "Lista"}
+                        choose={(n) => boardMode(n === "Kanban")}
+                      />
+                      <TaskStats tasks={list} name={(r) => show(r, "Radnik")} />
+                    </>
                   )}
-                  {k === "Zadaci" && (
-                    <div className="board">
+                  {k === "Zadaci" && kanban && (
+                    <div className="board kanban">
                       {["Otvoreno", "U toku", "Završeno"].map((st) => (
                         <section key={st}>
-                          <StatusBadge status={st} text={label(k, st)} />
+                          <div className="lane">
+                            <StatusBadge status={st} text={label(k, st)} />
+                            <b>
+                              {list.filter((r) => r.d.Status === st).length}
+                            </b>
+                          </div>
                           {list
                             .filter((r) => r.d.Status === st)
                             .map((r) => (
@@ -1088,13 +1191,17 @@ export default function Page() {
                                 key={r.id}
                                 className="line"
                                 onClick={() =>
-                                  canEdit ? open(r) : search(first(r))
+                                  canEdit
+                                    ? open(r)
+                                    : (boardMode(false), search(first(r)))
                                 }
                               >
                                 <span>
-                                  {first(r)}
+                                  <b>{first(r)}</b>
                                   <br />
-                                  {show(r, "Radnik")}
+                                  {show(r, "Radnik")} · {r.d.Prioritet}
+                                  <br />
+                                  {show(r, "Projekt")}
                                 </span>
                                 <em
                                   className={
@@ -1142,6 +1249,7 @@ export default function Page() {
                     </div>
                   )}
                   <div
+                    hidden={k === "Zadaci" && kanban}
                     className="scroll recordGrid"
                     tabIndex={0}
                     role="region"
@@ -1251,8 +1359,7 @@ export default function Page() {
                                   <button
                                     className="person"
                                     onClick={() => {
-                                      selectPerson(r.id);
-                                      window.scrollTo(0, 0);
+                                      detail(r.id);
                                     }}
                                   >
                                     <Avatar row={r} />
@@ -1261,7 +1368,7 @@ export default function Page() {
                                 ) : k === "Projekti" && n === "Naziv" ? (
                                   <button
                                     className="person"
-                                    onClick={() => printId(r.id)}
+                                    onClick={() => detail(r.id)}
                                   >
                                     {first(r)} ↗
                                   </button>
@@ -1270,8 +1377,7 @@ export default function Page() {
                                   <button
                                     className="person"
                                     onClick={() => {
-                                      selectPerson(r.id);
-                                      window.scrollTo(0, 0);
+                                      detail(r.id);
                                     }}
                                   >
                                     <Avatar row={r} />
@@ -1594,14 +1700,15 @@ export default function Page() {
                 </form>
               </div>
             )}
-            {printing !== null && (
+            {printing !== null && !denied && !limited && !locked(report) && (
               <PrintReport
                 kind={k}
                 rows={rows}
                 id={printing}
                 show={show}
                 admin={admin}
-                limited={limited}
+                can={can}
+                limited={!can("Zaposleni")}
                 close={() => printId(null)}
               />
             )}

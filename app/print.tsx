@@ -7,6 +7,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { Row } from "./schema";
 type Props = {
+  can: (m: string) => boolean;
   rows: Row[];
   kind: string;
   id?: number;
@@ -21,11 +22,12 @@ export function PrintReport({
   id,
   admin,
   limited,
+  can,
   show,
   close,
 }: Props) {
   const [group, setGroup] = useState(
-      kind === "Zaposleni" ? "Zaposleni" : "Projekti",
+      kind === "Zaposleni" || !can("Projekti") ? "Zaposleni" : "Projekti",
     ),
     [key, choose] = useState(id || 0),
     [from, start] = useState(""),
@@ -61,8 +63,8 @@ export function PrintReport({
     : worker
       ? "Svi zaposleni"
       : "Svi projekti";
-  const canFinance = !worker && !limited && finance;
-  const allowedHours = !limited;
+  const canFinance = !worker && can("Finansije") && finance;
+  const allowedHours = can("Radni sati");
   const table = (headers: string[], lines: React.ReactNode[][]) => (
     <div className="reportTable">
       <table>
@@ -114,8 +116,8 @@ export function PrintReport({
                 amounts(false);
               }}
             >
-              <option>Projekti</option>
-              {!limited && <option>Zaposleni</option>}
+              {can("Projekti") && <option>Projekti</option>}
+              {can("Zaposleni") && <option>Zaposleni</option>}
             </select>
           </label>
           <label>
@@ -167,7 +169,7 @@ export function PrintReport({
             Plata i satnica
           </label>
         )}
-        {worker && !!key && !limited && (
+        {worker && !!key && can("Dokumenti") && (
           <label className="tick">
             <input
               type="checkbox"
@@ -177,7 +179,7 @@ export function PrintReport({
             Dokumenti i rokovi
           </label>
         )}
-        {!worker && !limited && (
+        {!worker && can("Finansije") && (
           <label className="tick">
             <input
               type="checkbox"
@@ -278,7 +280,7 @@ export function PrintReport({
                           {eur(x.d["Ostatak EUR"])}
                         </p>
                       ))}
-                  {docs && !limited && (
+                  {docs && can("Dokumenti") && (
                     <>
                       <h3>Dokumenti i rokovi</h3>
                       {table(
