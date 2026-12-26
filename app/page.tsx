@@ -1,4 +1,5 @@
 ﻿"use client";
+import { defaults, orderRows, SortTitle, ViewControls } from "./grid-view";
 import {
   LockKeyhole,
   ClipboardCheck,
@@ -65,7 +66,11 @@ export default function Page() {
     [password, changePassword] = useState(false),
     [busy, lock] = useState(false),
     [status, filter] = useState("");
+  const [view, changeView] = useState(defaults),
+    [expanded, expand] = useState(0);
   function nav(m: string) {
+    changeView(defaults);
+    expand(0);
     setQuick(false);
     changePassword(false);
     billMode(false);
@@ -328,7 +333,7 @@ export default function Page() {
     k === report
       ? reports
       : all(k).filter((r) => k !== "Inventar" || r.d.Grupa === tab);
-  const cols =
+  const available =
     k === "Finansije" && bills
       ? [
           "Faktura",
@@ -388,11 +393,40 @@ export default function Page() {
                     "Odgovorni",
                   ].includes(n)),
             );
-  if (k === "Zadaci") cols.push("Dodijeljeno", "Završeno", "Proteklo");
+  if (k === "Zadaci") available.push("Dodijeljeno", "Završeno", "Proteklo");
   if (k === "Plate")
-    cols.push("Refundacije EUR", "Ukupno EUR", "Ostatak EUR", "Isplata");
-  if (k === "Odsustva") cols.push("Sati");
-  if (k === "Dokumenti") cols.splice(2, 0, "Važenje");
+    available.push("Refundacije EUR", "Ukupno EUR", "Ostatak EUR", "Isplata");
+  if (k === "Odsustva") available.push("Sati");
+  if (k === "Dokumenti") available.splice(2, 0, "Važenje");
+  const choices = available.filter(
+    (n) =>
+      k !== report ||
+      ((!n.endsWith("EUR") || !locked("Finansije")) &&
+        (!["Sati", "Odobreno"].includes(n) || !locked("Radni sati"))),
+  );
+  const cols = choices.filter((n) => !view.hidden.includes(n));
+  const compact = new Set([
+    cols[0],
+    ...cols.filter((n) =>
+      [
+        "Status",
+        "Radnik",
+        "Projekt",
+        "Iznos EUR",
+        "Datum",
+        "Rok",
+        "Ističe",
+        "Sati",
+        "Oznaka",
+        "Plaćanje",
+        "Pozicija",
+        "Mjesto",
+        "Tip",
+        "Uloga",
+      ].includes(n),
+    ),
+  ]);
+  for (const n of cols.slice(0, 3)) if (compact.size < 4) compact.add(n);
   const list = records.filter(
     (r) =>
       (!focus || focus === r.id) &&
@@ -412,6 +446,7 @@ export default function Page() {
     )[k];
     list.sort((a, b) => a.d[n].localeCompare(b.d[n]));
   }
+  orderRows(list, view, cols, show);
   function csv() {
     if (denied) return;
     const quote = (v: string) =>
@@ -578,7 +613,24 @@ export default function Page() {
         )}
         <header>
           <div>
-            <small>AD PROMING / ERP</small>
+            <small className="crumb">
+              AD PROMING /{" "}
+              {k === home
+                ? "ERP"
+                : k === report
+                  ? "Pregled"
+                  : ["Postavke", "Oznake"].includes(k)
+                    ? "Sistem"
+                    : [
+                          "Zaposleni",
+                          "Dokumenti",
+                          "Radni sati",
+                          "Odsustva",
+                          "Zapošljavanje",
+                        ].includes(k)
+                      ? "Tim i evidencije"
+                      : "Poslovanje"}
+            </small>
             <h1>{k}</h1>
             {!denied &&
               !locked(report) &&
@@ -808,6 +860,74 @@ export default function Page() {
             ) : (
               <>
                 <article>
+                  <header>
+                    <input
+                      aria-label="Pretraži evidenciju"
+                      placeholder="Pretraži evidenciju"
+                      value={query}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                    {choices.includes("Status") && (
+                      <select
+                        aria-label="Filter statusa"
+                        value={status}
+                        onChange={(e) => filter(e.target.value)}
+                      >
+                        <option value="">Svi statusi</option>
+                        {[...new Set(records.map((r) => r.d.Status))].map(
+                          (t) => (
+                            <option key={t} value={t}>
+                              {label(k, t)}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    )}
+                    <span>{list.length} zapisa</span>
+                    <button className="soft" onClick={csv}>
+                      CSV ↓
+                    </button>
+                    {canEdit && k !== report && (
+                      <button
+                        onClick={() => {
+                          msg("");
+                          open({
+                            id: 0,
+                            d: k === "Inventar" ? { Grupa: tab } : {},
+                            kind: k,
+                            revision: 0,
+                          });
+                        }}
+                      >
+                        + Novi zapis
+                      </button>
+                    )}
+                  </header>
+                  <ViewControls
+                    key={k + tab + String(bills) + u.id}
+                    cols={choices}
+                    view={view}
+                    change={changeView}
+                    storeKey={[
+                      "ad.status",
+                      u.id,
+                      u.role,
+                      k,
+                      k === "Inventar" ? tab : "",
+                    ].join(".")}
+                    statuses={
+                      choices.includes("Status")
+                        ? [
+                            ...new Set(
+                              records.map((r) => r.d.Status).filter(Boolean),
+                            ),
+                          ]
+                        : []
+                    }
+                    label={(t) => label(k, t)}
+                    status={status}
+                    filter={filter}
+                  />
                   {admin && k === "Postavke" && (
                     <Permissions
                       profiles={s.profiles}
@@ -932,6 +1052,8 @@ export default function Page() {
                           aria-pressed={tab === t}
                           onClick={() => {
                             setTab(t);
+                            changeView(defaults);
+                            expand(0);
                             filter("");
                             search("");
                           }}
@@ -941,47 +1063,6 @@ export default function Page() {
                       ))}
                     </div>
                   )}
-                  <header>
-                    <input
-                      placeholder="Pretraži evidenciju"
-                      value={query}
-                      onChange={(e) => search(e.target.value)}
-                    />
-                    {cols.includes("Status") && (
-                      <select
-                        value={status}
-                        onChange={(e) => filter(e.target.value)}
-                      >
-                        <option value="">Svi statusi</option>
-                        {[...new Set(records.map((r) => r.d.Status))].map(
-                          (t) => (
-                            <option key={t} value={t}>
-                              {label(k, t)}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    )}
-                    <span>{list.length} zapisa</span>
-                    <button className="soft" onClick={csv}>
-                      CSV ↓
-                    </button>
-                    {canEdit && k !== report && (
-                      <button
-                        onClick={() => {
-                          msg("");
-                          open({
-                            id: 0,
-                            d: k === "Inventar" ? { Grupa: tab } : {},
-                            kind: k,
-                            revision: 0,
-                          });
-                        }}
-                      >
-                        + Novi zapis
-                      </button>
-                    )}
-                  </header>
                   {k === "Radni sati" && (
                     <p>Odabrano · {fmt(sum(list, "Sati"))} h</p>
                   )}
@@ -1060,17 +1141,28 @@ export default function Page() {
                       ))}
                     </div>
                   )}
-                  <div className="scroll">
+                  <div
+                    className="scroll recordGrid"
+                    tabIndex={0}
+                    role="region"
+                    aria-label={k}
+                  >
                     <table>
                       <thead>
                         <tr>
                           {canEdit && k !== report && <th>Radnje</th>}
                           {cols.map((n) => (
-                            <th key={n}>
-                              {k === "Zaposleni" && n === "Projekt"
-                                ? "Trenutno gradilište"
-                                : n}
-                            </th>
+                            <SortTitle
+                              key={n}
+                              name={n}
+                              title={
+                                k === "Zaposleni" && n === "Projekt"
+                                  ? "Trenutno gradilište"
+                                  : n
+                              }
+                              view={view}
+                              change={changeView}
+                            />
                           ))}
                           {["Dokumenti", "Refundacije"].includes(k) && (
                             <th>Prilog</th>
@@ -1079,7 +1171,10 @@ export default function Page() {
                       </thead>
                       <tbody>
                         {list.map((r) => (
-                          <tr key={r.id}>
+                          <tr
+                            key={r.id}
+                            className={expanded === r.id ? "expandedRow" : ""}
+                          >
                             {canEdit && k !== report && (
                               <td>
                                 {r.d._submit ? (
@@ -1130,6 +1225,9 @@ export default function Page() {
                             {cols.map((n) => (
                               <td
                                 key={n}
+                                className={
+                                  compact.has(n) ? "" : "secondaryCell"
+                                }
                                 data-label={
                                   k === "Zaposleni" && n === "Projekt"
                                     ? "Gradilište"
@@ -1209,6 +1307,21 @@ export default function Page() {
                                     Preuzmi {r.ext}
                                   </button>
                                 )}
+                              </td>
+                            )}
+                            {cols.some((n) => !compact.has(n)) && (
+                              <td className="expandRow">
+                                <button
+                                  className="soft"
+                                  aria-expanded={expanded === r.id}
+                                  onClick={() =>
+                                    expand(expanded === r.id ? 0 : r.id)
+                                  }
+                                >
+                                  {expanded === r.id
+                                    ? "Prikaži manje"
+                                    : "Više podataka"}
+                                </button>
                               </td>
                             )}
                           </tr>
