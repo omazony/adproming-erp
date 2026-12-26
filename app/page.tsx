@@ -1,5 +1,10 @@
 ﻿"use client";
-import { ClipboardCheck, Plus, Menu as MenuIcon } from "lucide-react";
+import {
+  LockKeyhole,
+  ClipboardCheck,
+  Plus,
+  Menu as MenuIcon,
+} from "lucide-react";
 import { ProjectMap, CityPicker } from "./map";
 import { invoice } from "../invoices.mjs";
 import { TaskStats, duration, stamp } from "./tasks";
@@ -17,7 +22,11 @@ import { statusKeys, fields, visible, links, Row } from "./schema";
 import { Quick, Desk } from "./quick";
 import { Goal, Annual } from "./annual";
 import { Rule, Member, Permissions, Work } from "./permissions";
+import type { Profile } from "./module-panel";
 type State = {
+  moduleRights: Record<string, string> | null;
+  refs: Row[];
+  profiles: Profile[];
   grants: Rule[];
   team: Member[];
   goals: Goal[];
@@ -109,8 +118,12 @@ export default function Page() {
         download(await res.blob(), "AD-" + r!.id + "." + r!.ext);
         return;
       }
-      if (action === "load") set(await res.json());
-      else if (action === "logout") {
+      if (action === "load") {
+        const next: State = await res.json();
+        set(next);
+        if (!s && next.moduleRights)
+          nav(Object.keys(next.moduleRights)[0] || home);
+      } else if (action === "logout") {
         set(undefined);
         nav(home);
       } else {
@@ -173,7 +186,10 @@ export default function Page() {
     );
   const { rows, u } = s,
     admin = u.role === "Admin",
-    limited = u.role === "Standard";
+    limited = u.role === "Standard" && !s.moduleRights;
+  const locked = (m: string) => Boolean(s.moduleRights && !s.moduleRights[m]);
+  const denied = locked(k),
+    canEdit = admin || s.moduleRights?.[k] === "manage";
   const item =
     k === "Inventar"
       ? rows.find((r) => r.kind === k && r.id === person)
@@ -211,10 +227,14 @@ export default function Page() {
       }}
     />
   );
-  const menu = [home, ...visible(u.role), ...(limited ? [] : [report])];
+  const menu = s.moduleRights
+    ? [home, ...visible("Admin"), report]
+    : [home, ...visible(u.role), ...(limited ? [] : [report])];
   const all = (m: string) => rows.filter((r) => r.kind === m);
   const ref = (kind: string, id: string) =>
-    all(kind).find((r) => String(r.id) === id);
+    [...all(kind), ...s.refs.filter((r) => r.kind === kind)].find(
+      (r) => String(r.id) === id,
+    );
   const label = (mod: string, key: string) =>
     s.labels.find((l) => l.d.Modul === mod && l.d["Izvorni status"] === key)?.d
       .Prikaz || key;
@@ -347,7 +367,7 @@ export default function Page() {
                     "Oznaka",
                     "Registracija",
                     "Serijski broj",
-                    ...(admin ? ["Nabavna cijena EUR"] : []),
+                    ...(canEdit ? ["Nabavna cijena EUR"] : []),
                     "Radnik",
                     "Projekt",
                     "Povrat",
@@ -393,6 +413,7 @@ export default function Page() {
     list.sort((a, b) => a.d[n].localeCompare(b.d[n]));
   }
   function csv() {
+    if (denied) return;
     const quote = (v: string) =>
       '"' +
       (/^[\s]*[=+@-]/.test(v) && !/^-[0-9.,]+$/.test(v) ? "'" : "") +
@@ -402,7 +423,10 @@ export default function Page() {
       new Blob(
         [
           "\ufeff" +
-            [cols, ...list.map((r) => cols.map((n) => show(r, n)))]
+            [
+              cols,
+              ...list.map((r) => cols.map((n) => String(show(r, n) ?? ""))),
+            ]
               .map((line) => line.map(quote).join(";"))
               .join("\r\n"),
         ],
@@ -459,9 +483,15 @@ export default function Page() {
     <button
       type="button"
       aria-label={home}
-      disabled={!menu.includes(home)}
+      disabled={locked(home)}
       onClick={() => nav(home)}
-      style={{ display: "block", minHeight: 44, minWidth: 0, padding: 0, background: "transparent" }}
+      style={{
+        display: "block",
+        minHeight: 44,
+        minWidth: 0,
+        padding: 0,
+        background: "transparent",
+      }}
     >
       <img className="brand outlineLogo" src="/outline.png" alt="AD Proming" />
     </button>
@@ -493,7 +523,7 @@ export default function Page() {
         </button>
         {homeLogo}
         <small>DEMO · TESTNI PODACI</small>
-        <Menu menu={menu} current={k} nav={nav} />
+        <Menu locked={locked} menu={menu} current={k} nav={nav} />
       </aside>
       <main>
         {s.quick && (
@@ -550,14 +580,16 @@ export default function Page() {
           <div>
             <small>AD PROMING / ERP</small>
             <h1>{k}</h1>
-            {[report, "Zaposleni", "Projekti"].includes(k) && (
-              <button
-                className="soft pdf"
-                onClick={() => printId(selected?.id || 0)}
-              >
-                PDF / Štampaj
-              </button>
-            )}
+            {!denied &&
+              !locked(report) &&
+              [report, "Zaposleni", "Projekti"].includes(k) && (
+                <button
+                  className="soft pdf"
+                  onClick={() => printId(selected?.id || 0)}
+                >
+                  PDF / Štampaj
+                </button>
+              )}
           </div>
           <div>
             <span className="desktopBell">{bell}</span>
@@ -621,771 +653,847 @@ export default function Page() {
           </div>
         </header>
         {err && !edit && <p role="alert">{err}</p>}
-        {limited && [home, "Projekti", "Zadaci"].includes(k) && (
-          <Work
-            rows={rows}
-            grants={s.grants}
-            team={s.team}
-            send={send}
-            busy={busy}
-            hours={() => {
-              choose(0);
-              setQuick("review");
-            }}
-          />
-        )}
-        {!limited && k === home && (
-          <Annual
-            rows={finance}
-            goals={s.goals}
-            admin={admin}
-            send={send}
-            err={err}
-            busy={busy}
-            details={() => nav("Finansije")}
-          />
-        )}
-        {!limited && [home, report, "Finansije", "Radni sati"].includes(k) && (
-          <div className="stats">
-            {(k === home ? stats.slice(0, 3) : stats).map(
-              ([title, value, m]) => (
-                <button key={title} onClick={() => nav(String(m))}>
-                  <Icon name={String(m)} />
-                  {title}
-                  <strong>{value}</strong>
-                </button>
-              ),
-            )}
-          </div>
-        )}
-        {item ? (
-          <Inventory
-            rows={rows}
-            r={item}
-            show={show}
-            back={() => selectPerson(0)}
-            edit={admin ? () => open(item) : undefined}
-          />
-        ) : selected ? (
-          <Employee
-            row={selected}
-            asset={(r) => {
-              nav("Inventar");
-              setTab(r.d.Grupa);
-              selectPerson(r.id);
-            }}
-            rows={rows}
-            show={show}
-            back={() => selectPerson(0)}
-            edit={admin ? open : undefined}
-            file={(r) => send("file", undefined, r)}
-          />
-        ) : k === home ? (
-          <div className="panels">
-            {!!s.quick?.own.length && (
-              <article className="hourHistory">
-                <h3>Moje prijave sati</h3>
-                {s.quick.own.map((r) => (
-                  <p key={r.id}>
-                    {r.date} · {r.name} · {r.site} · {r.type} · {r.hours} h{" "}
-                    <StatusBadge status={r.status} />
-                  </p>
-                ))}
-              </article>
-            )}
-            {!limited && <Charts hours={hours} label={label} />}
-            <article>
-              <h3>Pregled gradilišta</h3>
-              {projects.map((r) => (
-                <button
-                  key={r.id}
-                  className="line"
-                  onClick={() => {
-                    nav("Projekti");
-                    search(first(r));
-                  }}
-                >
-                  <span>
-                    <b>{first(r)}</b>
-                    <br />
-                    {r.d.Mjesto} · {r.d.Država}
-                  </span>
-                  <em>
-                    {limited ? (
-                      <StatusBadge
-                        status={r.d.Status}
-                        text={show(r, "Status")}
-                      />
-                    ) : (
-                      fmt(
-                        sum(
-                          hours.filter((x) => x.d.Projekt === String(r.id)),
-                          "Sati",
-                        ),
-                      ) + " h"
-                    )}
-                  </em>
-                </button>
-              ))}
-              <h3>Prečice</h3>
-              {menu.slice(1, 6).map((m) => (
-                <button key={m} className="soft" onClick={() => nav(m)}>
-                  {m} →
-                </button>
-              ))}
-            </article>
-            <article>
-              <h3>Otvorene obaveze · {upcoming.length}</h3>
-              {upcoming
-                .filter((r) => r.kind !== "Dokumenti")
-                .sort((a, b) => due(a).localeCompare(due(b)))
-                .map(shortcut)}
-            </article>
-            {!limited && (
-              <article>
-                <h3>Isticanje dokumenata</h3>
-                {upcoming
-                  .filter((r) => r.kind === "Dokumenti")
-                  .sort((a, b) => due(a).localeCompare(due(b)))
-                  .map(shortcut)}
-              </article>
-            )}
-          </div>
+        {denied ? (
+          <article className="lockedModule">
+            <LockKeyhole size={36} />
+            <h2>Modul nije dostupan</h2>
+            <p>
+              Nemate pristup modulu „{k}“. Za pristup kontaktirajte
+              administratora.
+            </p>
+            {Object.keys(s.moduleRights || {}).map((m) => (
+              <button key={m} className="soft" onClick={() => nav(m)}>
+                Otvori · {m}
+              </button>
+            ))}
+          </article>
         ) : (
           <>
-            <article>
-              {admin && k === "Postavke" && (
-                <Permissions
-                  self={u.id}
-                  rows={rows}
-                  uid={accountId}
-                  choose={chooseAccount}
-                  grants={s.grants}
-                  send={send}
-                  busy={busy}
-                  edit={open}
-                />
-              )}
-              {k === "Projekti" && (
-                <ProjectMap sites={list} show={show} open={printId} />
-              )}
-              {admin && ["Finansije", "Plate", "Refundacije"].includes(k) && (
-                <div>
-                  {["Finansije", "Plate", "Refundacije"].map((m) => (
-                    <button
-                      key={m}
-                      className={k === m ? "" : "soft"}
-                      onClick={() => nav(m)}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {k === "Finansije" && (
-                <>
-                  <div className="tabs">
-                    <button
-                      className={bills ? "soft" : ""}
-                      onClick={() => nav(k)}
-                    >
-                      Promet
-                    </button>
-                    <button
-                      className={bills ? "" : "soft"}
-                      onClick={() => {
-                        nav(k);
-                        billMode(true);
-                      }}
-                    >
-                      Fakture
-                    </button>
-                  </div>
-                  <div className="invoiceAlert">
-                    <b>
-                      {overdue.length} · Neplaćene fakture starije od 30 dana
-                    </b>
-                    <p>
-                      Za preostali iznos nakon 30 dana šalje se obavijest u
-                      aplikaciji povezanom odgovornom korisniku projekta.
-                    </p>
-                    {admin &&
-                      s.messages
-                        .filter(
-                          (m) =>
-                            m.key.startsWith("invoice-") &&
-                            m.title.includes("nema povezan"),
-                        )
-                        .map((m) => <div key={m.key}>{m.title}</div>)}
-                  </div>
-                  {bills && (
-                    <>
-                      <label>
-                        Plaćanje
-                        <select
-                          value={paid}
-                          onChange={(e) => payment(e.target.value)}
-                        >
-                          <option value="">Sve</option>
-                          {["Neplaćeno", "Djelimično plaćeno", "Plaćeno"].map(
-                            (t) => (
-                              <option key={t}>{t}</option>
-                            ),
-                          )}
-                        </select>
-                      </label>
-                      <p>
-                        Fakturisano {money(sum(list, "Iznos EUR"))} · Plaćeno{" "}
-                        {money(list.reduce((a, r) => a + invoice(r.d).paid, 0))}{" "}
-                        · Ostatak{" "}
-                        {money(list.reduce((a, r) => a + invoice(r.d).rest, 0))}
-                      </p>
-                    </>
-                  )}
-                </>
-              )}
-              {focus !== 0 && (
-                <button onClick={() => focusOn(0)}>Prikaži sve</button>
-              )}
-              {k === "Dokumenti" && (
-                <DocumentFilters
-                  docs={records}
-                  show={show}
-                  f={docFilters}
-                  set={(f) => {
-                    setDocs(f);
-                    search("");
-                    filter("");
-                  }}
-                />
-              )}
-              {k === "Inventar" && (
-                <div className="tabs">
-                  {tabs.map((t) => (
-                    <button
-                      key={t}
-                      className={tab === t ? "" : "soft"}
-                      aria-pressed={tab === t}
-                      onClick={() => {
-                        setTab(t);
-                        filter("");
-                        search("");
-                      }}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <header>
-                <input
-                  placeholder="Pretraži evidenciju"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-                {cols.includes("Status") && (
-                  <select
-                    value={status}
-                    onChange={(e) => filter(e.target.value)}
-                  >
-                    <option value="">Svi statusi</option>
-                    {[...new Set(records.map((r) => r.d.Status))].map((t) => (
-                      <option key={t} value={t}>
-                        {label(k, t)}
-                      </option>
+            {limited && [home, "Projekti", "Zadaci"].includes(k) && (
+              <Work
+                rows={rows}
+                grants={s.grants}
+                team={s.team}
+                send={send}
+                busy={busy}
+                hours={() => {
+                  choose(0);
+                  setQuick("review");
+                }}
+              />
+            )}
+            {!limited && !locked("Finansije") && k === home && (
+              <Annual
+                rows={finance}
+                goals={s.goals}
+                admin={admin}
+                send={send}
+                err={err}
+                busy={busy}
+                details={() => nav("Finansije")}
+              />
+            )}
+            {!limited &&
+              [home, report, "Finansije", "Radni sati"].includes(k) && (
+                <div className="stats">
+                  {(k === home ? stats.slice(0, 3) : stats)
+                    .filter((x) => !locked(String(x[2])))
+                    .map(([title, value, m]) => (
+                      <button key={title} onClick={() => nav(String(m))}>
+                        <Icon name={String(m)} />
+                        {title}
+                        <strong>{value}</strong>
+                      </button>
                     ))}
-                  </select>
+                </div>
+              )}
+            {item ? (
+              <Inventory
+                rows={rows}
+                r={item}
+                show={show}
+                back={() => selectPerson(0)}
+                edit={canEdit ? () => open(item) : undefined}
+              />
+            ) : selected ? (
+              <Employee
+                row={selected}
+                asset={(r) => {
+                  nav("Inventar");
+                  setTab(r.d.Grupa);
+                  selectPerson(r.id);
+                }}
+                rows={rows}
+                show={show}
+                back={() => selectPerson(0)}
+                edit={canEdit ? open : undefined}
+                file={(r) => send("file", undefined, r)}
+              />
+            ) : k === home ? (
+              <div className="panels">
+                {!!s.quick?.own.length && (
+                  <article className="hourHistory">
+                    <h3>Moje prijave sati</h3>
+                    {s.quick.own.map((r) => (
+                      <p key={r.id}>
+                        {r.date} · {r.name} · {r.site} · {r.type} · {r.hours} h{" "}
+                        <StatusBadge status={r.status} />
+                      </p>
+                    ))}
+                  </article>
                 )}
-                <span>{list.length} zapisa</span>
-                <button className="soft" onClick={csv}>
-                  CSV ↓
-                </button>
-                {admin && k !== report && (
-                  <button
-                    onClick={() => {
-                      msg("");
-                      open({
-                        id: 0,
-                        d: k === "Inventar" ? { Grupa: tab } : {},
-                        kind: k,
-                        revision: 0,
-                      });
-                    }}
-                  >
-                    + Novi zapis
-                  </button>
+                {!limited && !locked("Radni sati") && (
+                  <Charts hours={hours} label={label} />
                 )}
-              </header>
-              {k === "Radni sati" && (
-                <p>Odabrano · {fmt(sum(list, "Sati"))} h</p>
-              )}
-              {k === "Finansije" && (
-                <p>
-                  Odabrano · Prihod {money(amount("Prihod", list))} · Trošak{" "}
-                  {money(amount("Trošak", list))} · Razlika{" "}
-                  {money(amount("Prihod", list) - amount("Trošak", list))}
-                </p>
-              )}
-              {k === "Zadaci" && (
-                <TaskStats tasks={list} name={(r) => show(r, "Radnik")} />
-              )}
-              {k === "Zadaci" && (
-                <div className="board">
-                  {["Otvoreno", "U toku", "Završeno"].map((st) => (
-                    <section key={st}>
-                      <StatusBadge status={st} text={label(k, st)} />
-                      {list
-                        .filter((r) => r.d.Status === st)
-                        .map((r) => (
+                <article>
+                  <h3>Pregled gradilišta</h3>
+                  {projects.map((r) => (
+                    <button
+                      key={r.id}
+                      className="line"
+                      onClick={() => {
+                        nav("Projekti");
+                        search(first(r));
+                      }}
+                    >
+                      <span>
+                        <b>{first(r)}</b>
+                        <br />
+                        {r.d.Mjesto} · {r.d.Država}
+                      </span>
+                      <em>
+                        {limited ? (
+                          <StatusBadge
+                            status={r.d.Status}
+                            text={show(r, "Status")}
+                          />
+                        ) : (
+                          fmt(
+                            sum(
+                              hours.filter((x) => x.d.Projekt === String(r.id)),
+                              "Sati",
+                            ),
+                          ) + " h"
+                        )}
+                      </em>
+                    </button>
+                  ))}
+                  <h3>Prečice</h3>
+                  {menu
+                    .filter((m) => !locked(m))
+                    .slice(1, 6)
+                    .map((m) => (
+                      <button key={m} className="soft" onClick={() => nav(m)}>
+                        {m} →
+                      </button>
+                    ))}
+                </article>
+                <article>
+                  <h3>Otvorene obaveze · {upcoming.length}</h3>
+                  {upcoming
+                    .filter((r) => r.kind !== "Dokumenti")
+                    .sort((a, b) => due(a).localeCompare(due(b)))
+                    .map(shortcut)}
+                </article>
+                {!limited && (
+                  <article>
+                    <h3>Isticanje dokumenata</h3>
+                    {upcoming
+                      .filter((r) => r.kind === "Dokumenti")
+                      .sort((a, b) => due(a).localeCompare(due(b)))
+                      .map(shortcut)}
+                  </article>
+                )}
+              </div>
+            ) : (
+              <>
+                <article>
+                  {admin && k === "Postavke" && (
+                    <Permissions
+                      profiles={s.profiles}
+                      self={u.id}
+                      rows={rows}
+                      uid={accountId}
+                      choose={chooseAccount}
+                      grants={s.grants}
+                      send={send}
+                      busy={busy}
+                      edit={open}
+                    />
+                  )}
+                  {k === "Projekti" && (
+                    <ProjectMap sites={list} show={show} open={printId} />
+                  )}
+                  {admin &&
+                    ["Finansije", "Plate", "Refundacije"].includes(k) && (
+                      <div>
+                        {["Finansije", "Plate", "Refundacije"].map((m) => (
                           <button
-                            key={r.id}
-                            className="line"
-                            onClick={() => (admin ? open(r) : search(first(r)))}
+                            key={m}
+                            className={k === m ? "" : "soft"}
+                            onClick={() => nav(m)}
                           >
-                            <span>
-                              {first(r)}
-                              <br />
-                              {show(r, "Radnik")}
-                            </span>
-                            <em
-                              className={
-                                st !== "Završeno" && r.d.Rok < today
-                                  ? "late"
-                                  : ""
-                              }
-                            >
-                              Rok {r.d.Rok} · Proteklo {duration(r)}
-                            </em>
+                            {m}
                           </button>
                         ))}
-                    </section>
-                  ))}
-                </div>
-              )}
-              {k === "Odsustva" && (
-                <div className="board">
-                  {Array.from({ length: 7 }, (_, i) =>
-                    new Date(Date.now() + 86400000 * i)
-                      .toISOString()
-                      .slice(0, 10),
-                  ).map((day) => (
-                    <section key={day}>
-                      <b>{day}</b>
-                      {list
-                        .filter(
-                          (r) =>
-                            r.d.Od <= day &&
-                            r.d.Do >= day &&
-                            !["Odbijeno", "Poništeno"].includes(r.d.Status),
-                        )
-                        .map((r) => (
-                          <p key={r.id}>
-                            {show(r, "Radnik")} · {r.d.Vrsta} (
-                            <StatusBadge
-                              status={r.d.Status}
-                              text={show(r, "Status")}
-                            />
-                            )
-                          </p>
-                        ))}
-                    </section>
-                  ))}
-                </div>
-              )}
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {admin && k !== report && <th>Radnje</th>}
-                      {cols.map((n) => (
-                        <th key={n}>
-                          {k === "Zaposleni" && n === "Projekt"
-                            ? "Trenutno gradilište"
-                            : n}
-                        </th>
-                      ))}
-                      {["Dokumenti", "Refundacije"].includes(k) && (
-                        <th>Prilog</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((r) => (
-                      <tr key={r.id}>
-                        {admin && k !== report && (
-                          <td>
-                            {r.d._submit ? (
-                              s.quick?.queue.some((x) => x.id === r.id) ? (
-                                <button
-                                  className="soft"
-                                  onClick={() => {
-                                    choose(r.id);
-                                    setQuick("review");
-                                  }}
-                                >
-                                  {r.d.Status === "Na čekanju"
-                                    ? "Pregledaj"
-                                    : "Prijave"}
-                                </button>
-                              ) : null
-                            ) : (
-                              (k !== "Postavke" || r.id !== u.id) && (
-                                <button
-                                  className="soft"
-                                  onClick={() => {
-                                    msg("");
-                                    open(r);
-                                  }}
-                                >
-                                  Uredi
-                                </button>
-                              )
-                            )}
-                            {!r.d._submit &&
-                              !["Postavke", "Plate", "Refundacije"].includes(
-                                k,
-                              ) && (
-                                <button
-                                  disabled={busy}
-                                  className="remove"
-                                  onClick={() => send("delete", undefined, r)}
-                                >
-                                  Obriši
-                                </button>
-                              )}
-                          </td>
-                        )}
-                        {cols.map((n) => (
-                          <td
-                            key={n}
-                            data-label={
-                              k === "Zaposleni" && n === "Projekt"
-                                ? "Gradilište"
-                                : n
-                            }
-                          >
-                            {k === "Dokumenti" &&
-                            n === "Radnik" &&
-                            r.d.Radnik ? (
-                              <button
-                                className="soft"
-                                onClick={() => {
-                                  nav("Zaposleni");
-                                  selectPerson(+r.d.Radnik);
-                                }}
-                              >
-                                {show(r, n)}
-                              </button>
-                            ) : k === "Inventar" && n === "Predmet" ? (
-                              <button
-                                className="person"
-                                onClick={() => {
-                                  selectPerson(r.id);
-                                  window.scrollTo(0, 0);
-                                }}
-                              >
-                                <Avatar row={r} />
-                                {r.d.Predmet}
-                              </button>
-                            ) : k === "Projekti" && n === "Naziv" ? (
-                              <button
-                                className="person"
-                                onClick={() => printId(r.id)}
-                              >
-                                {first(r)} ↗
-                              </button>
-                            ) : k === "Zaposleni" && n === "Ime i prezime" ? (
-                              <button
-                                className="person"
-                                onClick={() => {
-                                  selectPerson(r.id);
-                                  window.scrollTo(0, 0);
-                                }}
-                              >
-                                <Avatar row={r} />
-                                {first(r)}
-                              </button>
-                            ) : [
-                                "Status",
-                                "Plaćanje",
-                                "Važenje",
-                                "Isplata",
-                                "Izvorni status",
-                              ].includes(n) ? (
-                              <StatusBadge
-                                asset={k === "Inventar"}
-                                status={
-                                  n === "Status" ? r.d.Status : show(r, n)
-                                }
-                                text={show(r, n)}
-                              />
-                            ) : n.endsWith("EUR") ? (
-                              eur(show(r, n))
-                            ) : (
-                              show(r, n) || "—"
-                            )}
-                          </td>
-                        ))}
-                        {["Dokumenti", "Refundacije"].includes(k) && (
-                          <td>
-                            {r.ext && (
-                              <button
-                                onClick={() => send("file", undefined, r)}
-                              >
-                                Preuzmi {r.ext}
-                              </button>
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!list.length && <p>Nema zapisa za prikaz.</p>}
-            </article>
-            {k === "Postavke" && (
-              <article>
-                <h3>Dnevnik izmjena</h3>
-                {s.audit.map((a) => (
-                  <p key={a.id}>
-                    {new Date(a.at_time).toLocaleString("bs")} · {a.actor} ·{" "}
-                    {a.event}
-                  </p>
-                ))}
-              </article>
-            )}
-          </>
-        )}
-        {edit && (
-          <div className="overlay">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                send("save", new FormData(e.currentTarget), edit);
-              }}
-            >
-              <h2>
-                {edit.id ? "Uredi" : "Novi zapis"} · {k}
-              </h2>
-              {k === "Postavke" && (
-                <p>
-                  Standard omogućava pojedinačne dodjele. Promjena povezanog
-                  radnika, deaktiviranje ili prelazak na širu ulogu uklanja
-                  dodatna prava. Admin ima pun pristup, a Pregled čita i
-                  poslovne dokumente.
-                </p>
-              )}
-              <div className="grid">
-                {fields(k).map(({ name, type, required }) => {
-                  if (k === "Odsustva" && ["Od", "Do", "Vrsta"].includes(name))
-                    return null;
-                  if (k === "Inventar") {
-                    if (name === "Količina")
-                      return (
-                        <input type="hidden" key={name} name={name} value="1" />
-                      );
-                    if (name === "Grupa")
-                      return (
-                        <input
-                          type="hidden"
-                          key={name}
-                          name={name}
-                          value={tab}
-                        />
-                      );
-                    if (
-                      tab !== "Vozila" &&
-                      [
-                        "Marka",
-                        "Model",
-                        "Godina",
-                        "Registracija",
-                        "VIN",
-                        "Tip",
-                        "Pogon",
-                        "Gorivo",
-                        "Kilometraža",
-                        "Datum očitanja",
-                        "Registrovano",
-                        "Istek registracije",
-                        "Osiguranje",
-                        "Istek osiguranja",
-                        "Interval km",
-                      ].includes(name)
-                    )
-                      return null;
-                  }
-                  if (k === "Oznake" && name !== "Prikaz") {
-                    if (edit.id)
-                      return (
-                        <label key={name}>
-                          {name}
-                          <input readOnly name={name} value={edit.d[name]} />
-                        </label>
-                      );
-                    if (name === "Modul")
-                      return (
-                        <label key={name}>
-                          Modul
-                          <select
-                            required
-                            name={name}
-                            value={edit.d.Modul || ""}
-                            onChange={(e) =>
-                              open({
-                                ...edit,
-                                d: { ...edit.d, Modul: e.target.value },
-                              })
-                            }
-                          >
-                            <option value="">Odaberi</option>
-                            {menu
-                              .filter((m) => statusKeys(m).length)
-                              .map((m) => (
-                                <option key={m}>{m}</option>
-                              ))}
-                          </select>
-                        </label>
-                      );
-                    return (
-                      <label key={name}>
-                        Izvorni status
-                        <select key={edit.d.Modul} required name={name}>
-                          <option value="">Odaberi</option>
-                          {statusKeys(edit.d.Modul || "").map((t) => (
-                            <option
-                              key={t}
-                              disabled={s.labels.some(
-                                (l) =>
-                                  l.d.Modul === edit.d.Modul && l.d[name] === t,
-                              )}
-                            >
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    );
-                  }
-                  if (k === "Dokumenti" && name === "Država izdavanja")
-                    return (
-                      <CountryField
-                        key={name}
-                        docs={records}
-                        value={edit.d[name]}
-                      />
-                    );
-                  const props = {
-                    name,
-                    required:
-                      required ||
-                      (k === "Finansije" && bills && name === "Faktura"),
-                    defaultValue:
-                      edit.d[name] ||
-                      (k === "Finansije" && name === "Status"
-                        ? "Na čekanju"
-                        : ""),
-                  };
-                  return (
-                    <Fragment key={name}>
-                      <label>
-                        {k === "Finansije" && name === "Datum"
-                          ? "Datum izdavanja / stavke"
-                          : k === "Finansije" && name === "Plaćeno EUR"
-                            ? "Plaćeno EUR (za djelimičnu uplatu izaberite Na čekanju ili Dospjelo)"
-                            : name}
-                        {required ? " *" : ""}
-                        {type.startsWith("@") ? (
-                          <select {...props}>
-                            <option value="">Odaberi</option>
-                            {all(type.slice(1)).map((r) => (
-                              <option key={r.id} value={r.id}>
-                                {first(r)}
-                              </option>
-                            ))}
-                          </select>
-                        ) : type.includes("|") ? (
-                          <select {...props}>
-                            {type.split("|").map((t) => (
-                              <option key={t} value={t}>
-                                {name === "Status" ? label(k, t) : t}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            {...props}
-                            type={type}
-                            step={type === "number" ? "0.01" : undefined}
-                            maxLength={500}
-                          />
-                        )}
-                      </label>
-                      {k === "Projekti" && name === "Mjesto" && <CityPicker />}
-                    </Fragment>
-                  );
-                })}
-                {(k === "Zaposleni" || k === "Inventar") && (
-                  <>
-                    <label>
-                      Fotografija do 2 MB
-                      <input
-                        name="photo"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                      />
-                    </label>
-                    {edit.ext && (
-                      <label>
-                        Ukloni fotografiju
-                        <input type="checkbox" name="removePhoto" />
-                      </label>
+                      </div>
                     )}
-                  </>
-                )}
-                {(k === "Dokumenti" || (k === "Refundacije" && !edit.id)) && (
-                  <label>
-                    Prilog do 5 MB
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.pdf"
-                      name="file"
-                      required={k === "Refundacije"}
+                  {k === "Finansije" && (
+                    <>
+                      <div className="tabs">
+                        <button
+                          className={bills ? "soft" : ""}
+                          onClick={() => nav(k)}
+                        >
+                          Promet
+                        </button>
+                        <button
+                          className={bills ? "" : "soft"}
+                          onClick={() => {
+                            nav(k);
+                            billMode(true);
+                          }}
+                        >
+                          Fakture
+                        </button>
+                      </div>
+                      <div className="invoiceAlert">
+                        <b>
+                          {overdue.length} · Neplaćene fakture starije od 30
+                          dana
+                        </b>
+                        <p>
+                          Za preostali iznos nakon 30 dana šalje se obavijest u
+                          aplikaciji povezanom odgovornom korisniku projekta.
+                        </p>
+                        {admin &&
+                          s.messages
+                            .filter(
+                              (m) =>
+                                m.key.startsWith("invoice-") &&
+                                m.title.includes("nema povezan"),
+                            )
+                            .map((m) => <div key={m.key}>{m.title}</div>)}
+                      </div>
+                      {bills && (
+                        <>
+                          <label>
+                            Plaćanje
+                            <select
+                              value={paid}
+                              onChange={(e) => payment(e.target.value)}
+                            >
+                              <option value="">Sve</option>
+                              {[
+                                "Neplaćeno",
+                                "Djelimično plaćeno",
+                                "Plaćeno",
+                              ].map((t) => (
+                                <option key={t}>{t}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <p>
+                            Fakturisano {money(sum(list, "Iznos EUR"))} ·
+                            Plaćeno{" "}
+                            {money(
+                              list.reduce((a, r) => a + invoice(r.d).paid, 0),
+                            )}{" "}
+                            · Ostatak{" "}
+                            {money(
+                              list.reduce((a, r) => a + invoice(r.d).rest, 0),
+                            )}
+                          </p>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {focus !== 0 && (
+                    <button onClick={() => focusOn(0)}>Prikaži sve</button>
+                  )}
+                  {k === "Dokumenti" && (
+                    <DocumentFilters
+                      docs={records}
+                      show={show}
+                      f={docFilters}
+                      set={(f) => {
+                        setDocs(f);
+                        search("");
+                        filter("");
+                      }}
                     />
-                  </label>
+                  )}
+                  {k === "Inventar" && (
+                    <div className="tabs">
+                      {tabs.map((t) => (
+                        <button
+                          key={t}
+                          className={tab === t ? "" : "soft"}
+                          aria-pressed={tab === t}
+                          onClick={() => {
+                            setTab(t);
+                            filter("");
+                            search("");
+                          }}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <header>
+                    <input
+                      placeholder="Pretraži evidenciju"
+                      value={query}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                    {cols.includes("Status") && (
+                      <select
+                        value={status}
+                        onChange={(e) => filter(e.target.value)}
+                      >
+                        <option value="">Svi statusi</option>
+                        {[...new Set(records.map((r) => r.d.Status))].map(
+                          (t) => (
+                            <option key={t} value={t}>
+                              {label(k, t)}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    )}
+                    <span>{list.length} zapisa</span>
+                    <button className="soft" onClick={csv}>
+                      CSV ↓
+                    </button>
+                    {canEdit && k !== report && (
+                      <button
+                        onClick={() => {
+                          msg("");
+                          open({
+                            id: 0,
+                            d: k === "Inventar" ? { Grupa: tab } : {},
+                            kind: k,
+                            revision: 0,
+                          });
+                        }}
+                      >
+                        + Novi zapis
+                      </button>
+                    )}
+                  </header>
+                  {k === "Radni sati" && (
+                    <p>Odabrano · {fmt(sum(list, "Sati"))} h</p>
+                  )}
+                  {k === "Finansije" && (
+                    <p>
+                      Odabrano · Prihod {money(amount("Prihod", list))} · Trošak{" "}
+                      {money(amount("Trošak", list))} · Razlika{" "}
+                      {money(amount("Prihod", list) - amount("Trošak", list))}
+                    </p>
+                  )}
+                  {k === "Zadaci" && (
+                    <TaskStats tasks={list} name={(r) => show(r, "Radnik")} />
+                  )}
+                  {k === "Zadaci" && (
+                    <div className="board">
+                      {["Otvoreno", "U toku", "Završeno"].map((st) => (
+                        <section key={st}>
+                          <StatusBadge status={st} text={label(k, st)} />
+                          {list
+                            .filter((r) => r.d.Status === st)
+                            .map((r) => (
+                              <button
+                                key={r.id}
+                                className="line"
+                                onClick={() =>
+                                  canEdit ? open(r) : search(first(r))
+                                }
+                              >
+                                <span>
+                                  {first(r)}
+                                  <br />
+                                  {show(r, "Radnik")}
+                                </span>
+                                <em
+                                  className={
+                                    st !== "Završeno" && r.d.Rok < today
+                                      ? "late"
+                                      : ""
+                                  }
+                                >
+                                  Rok {r.d.Rok} · Proteklo {duration(r)}
+                                </em>
+                              </button>
+                            ))}
+                        </section>
+                      ))}
+                    </div>
+                  )}
+                  {k === "Odsustva" && (
+                    <div className="board">
+                      {Array.from({ length: 7 }, (_, i) =>
+                        new Date(Date.now() + 86400000 * i)
+                          .toISOString()
+                          .slice(0, 10),
+                      ).map((day) => (
+                        <section key={day}>
+                          <b>{day}</b>
+                          {list
+                            .filter(
+                              (r) =>
+                                r.d.Od <= day &&
+                                r.d.Do >= day &&
+                                !["Odbijeno", "Poništeno"].includes(r.d.Status),
+                            )
+                            .map((r) => (
+                              <p key={r.id}>
+                                {show(r, "Radnik")} · {r.d.Vrsta} (
+                                <StatusBadge
+                                  status={r.d.Status}
+                                  text={show(r, "Status")}
+                                />
+                                )
+                              </p>
+                            ))}
+                        </section>
+                      ))}
+                    </div>
+                  )}
+                  <div className="scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          {canEdit && k !== report && <th>Radnje</th>}
+                          {cols.map((n) => (
+                            <th key={n}>
+                              {k === "Zaposleni" && n === "Projekt"
+                                ? "Trenutno gradilište"
+                                : n}
+                            </th>
+                          ))}
+                          {["Dokumenti", "Refundacije"].includes(k) && (
+                            <th>Prilog</th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {list.map((r) => (
+                          <tr key={r.id}>
+                            {canEdit && k !== report && (
+                              <td>
+                                {r.d._submit ? (
+                                  s.quick?.queue.some((x) => x.id === r.id) ? (
+                                    <button
+                                      className="soft"
+                                      onClick={() => {
+                                        choose(r.id);
+                                        setQuick("review");
+                                      }}
+                                    >
+                                      {r.d.Status === "Na čekanju"
+                                        ? "Pregledaj"
+                                        : "Prijave"}
+                                    </button>
+                                  ) : null
+                                ) : (
+                                  (k !== "Postavke" || r.id !== u.id) && (
+                                    <button
+                                      className="soft"
+                                      onClick={() => {
+                                        msg("");
+                                        open(r);
+                                      }}
+                                    >
+                                      Uredi
+                                    </button>
+                                  )
+                                )}
+                                {!r.d._submit &&
+                                  ![
+                                    "Postavke",
+                                    "Plate",
+                                    "Refundacije",
+                                  ].includes(k) && (
+                                    <button
+                                      disabled={busy}
+                                      className="remove"
+                                      onClick={() =>
+                                        send("delete", undefined, r)
+                                      }
+                                    >
+                                      Obriši
+                                    </button>
+                                  )}
+                              </td>
+                            )}
+                            {cols.map((n) => (
+                              <td
+                                key={n}
+                                data-label={
+                                  k === "Zaposleni" && n === "Projekt"
+                                    ? "Gradilište"
+                                    : n
+                                }
+                              >
+                                {k === "Dokumenti" &&
+                                !locked("Zaposleni") &&
+                                n === "Radnik" &&
+                                r.d.Radnik ? (
+                                  <button
+                                    className="soft"
+                                    onClick={() => {
+                                      nav("Zaposleni");
+                                      selectPerson(+r.d.Radnik);
+                                    }}
+                                  >
+                                    {show(r, n)}
+                                  </button>
+                                ) : k === "Inventar" && n === "Predmet" ? (
+                                  <button
+                                    className="person"
+                                    onClick={() => {
+                                      selectPerson(r.id);
+                                      window.scrollTo(0, 0);
+                                    }}
+                                  >
+                                    <Avatar row={r} />
+                                    {r.d.Predmet}
+                                  </button>
+                                ) : k === "Projekti" && n === "Naziv" ? (
+                                  <button
+                                    className="person"
+                                    onClick={() => printId(r.id)}
+                                  >
+                                    {first(r)} ↗
+                                  </button>
+                                ) : k === "Zaposleni" &&
+                                  n === "Ime i prezime" ? (
+                                  <button
+                                    className="person"
+                                    onClick={() => {
+                                      selectPerson(r.id);
+                                      window.scrollTo(0, 0);
+                                    }}
+                                  >
+                                    <Avatar row={r} />
+                                    {first(r)}
+                                  </button>
+                                ) : [
+                                    "Status",
+                                    "Plaćanje",
+                                    "Važenje",
+                                    "Isplata",
+                                    "Izvorni status",
+                                  ].includes(n) ? (
+                                  <StatusBadge
+                                    asset={k === "Inventar"}
+                                    status={
+                                      n === "Status" ? r.d.Status : show(r, n)
+                                    }
+                                    text={show(r, n)}
+                                  />
+                                ) : n.endsWith("EUR") ? (
+                                  eur(show(r, n))
+                                ) : (
+                                  show(r, n) || "—"
+                                )}
+                              </td>
+                            ))}
+                            {["Dokumenti", "Refundacije"].includes(k) && (
+                              <td>
+                                {r.ext && (
+                                  <button
+                                    onClick={() => send("file", undefined, r)}
+                                  >
+                                    Preuzmi {r.ext}
+                                  </button>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!list.length && <p>Nema zapisa za prikaz.</p>}
+                </article>
+                {k === "Postavke" && (
+                  <article>
+                    <h3>Dnevnik izmjena</h3>
+                    {s.audit.map((a) => (
+                      <p key={a.id}>
+                        {new Date(a.at_time).toLocaleString("bs")} · {a.actor} ·{" "}
+                        {a.event}
+                      </p>
+                    ))}
+                  </article>
                 )}
-              </div>
-              <p role="alert">{err}</p>
-              {k === "Zaposleni" && <Fund r={edit} />}
-              {k === "Odsustva" && <Days r={edit} />}
-              <footer>
-                <button disabled={busy}>Sačuvaj</button>{" "}
-                <button
-                  type="button"
-                  className="soft"
-                  onClick={() => {
-                    open(undefined);
-                    msg("");
+              </>
+            )}
+            {edit && (
+              <div className="overlay">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    send("save", new FormData(e.currentTarget), edit);
                   }}
                 >
-                  Otkaži
-                </button>
-              </footer>
-            </form>
-          </div>
-        )}
-        {printing !== null && (
-          <PrintReport
-            kind={k}
-            rows={rows}
-            id={printing}
-            show={show}
-            admin={admin}
-            limited={limited}
-            close={() => printId(null)}
-          />
-        )}
+                  <h2>
+                    {edit.id ? "Uredi" : "Novi zapis"} · {k}
+                  </h2>
+                  {k === "Postavke" && (
+                    <p>
+                      Standard omogućava pojedinačne dodjele. Promjena povezanog
+                      radnika, deaktiviranje ili prelazak na širu ulogu uklanja
+                      dodatna prava. Admin ima pun pristup, a Pregled čita i
+                      poslovne dokumente.
+                    </p>
+                  )}
+                  <div className="grid">
+                    {fields(k).map(({ name, type, required }) => {
+                      if (!admin && k === "Projekti" && name === "Odgovorni")
+                        return (
+                          <input
+                            key={name}
+                            name={name}
+                            type="hidden"
+                            value={edit.d[name] || ""}
+                          />
+                        );
+                      if (!admin && k === "Zaposleni" && name.endsWith("EUR"))
+                        return null;
+                      if (
+                        k === "Odsustva" &&
+                        ["Od", "Do", "Vrsta"].includes(name)
+                      )
+                        return null;
+                      if (k === "Inventar") {
+                        if (name === "Količina")
+                          return (
+                            <input
+                              type="hidden"
+                              key={name}
+                              name={name}
+                              value="1"
+                            />
+                          );
+                        if (name === "Grupa")
+                          return (
+                            <input
+                              type="hidden"
+                              key={name}
+                              name={name}
+                              value={tab}
+                            />
+                          );
+                        if (
+                          tab !== "Vozila" &&
+                          [
+                            "Marka",
+                            "Model",
+                            "Godina",
+                            "Registracija",
+                            "VIN",
+                            "Tip",
+                            "Pogon",
+                            "Gorivo",
+                            "Kilometraža",
+                            "Datum očitanja",
+                            "Registrovano",
+                            "Istek registracije",
+                            "Osiguranje",
+                            "Istek osiguranja",
+                            "Interval km",
+                          ].includes(name)
+                        )
+                          return null;
+                      }
+                      if (k === "Oznake" && name !== "Prikaz") {
+                        if (edit.id)
+                          return (
+                            <label key={name}>
+                              {name}
+                              <input
+                                readOnly
+                                name={name}
+                                value={edit.d[name]}
+                              />
+                            </label>
+                          );
+                        if (name === "Modul")
+                          return (
+                            <label key={name}>
+                              Modul
+                              <select
+                                required
+                                name={name}
+                                value={edit.d.Modul || ""}
+                                onChange={(e) =>
+                                  open({
+                                    ...edit,
+                                    d: { ...edit.d, Modul: e.target.value },
+                                  })
+                                }
+                              >
+                                <option value="">Odaberi</option>
+                                {menu
+                                  .filter((m) => statusKeys(m).length)
+                                  .map((m) => (
+                                    <option key={m}>{m}</option>
+                                  ))}
+                              </select>
+                            </label>
+                          );
+                        return (
+                          <label key={name}>
+                            Izvorni status
+                            <select key={edit.d.Modul} required name={name}>
+                              <option value="">Odaberi</option>
+                              {statusKeys(edit.d.Modul || "").map((t) => (
+                                <option
+                                  key={t}
+                                  disabled={s.labels.some(
+                                    (l) =>
+                                      l.d.Modul === edit.d.Modul &&
+                                      l.d[name] === t,
+                                  )}
+                                >
+                                  {t}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        );
+                      }
+                      if (k === "Dokumenti" && name === "Država izdavanja")
+                        return (
+                          <CountryField
+                            key={name}
+                            docs={records}
+                            value={edit.d[name]}
+                          />
+                        );
+                      const props = {
+                        name,
+                        required:
+                          required ||
+                          (k === "Finansije" && bills && name === "Faktura"),
+                        defaultValue:
+                          edit.d[name] ||
+                          (k === "Finansije" && name === "Status"
+                            ? "Na čekanju"
+                            : ""),
+                      };
+                      return (
+                        <Fragment key={name}>
+                          <label>
+                            {k === "Finansije" && name === "Datum"
+                              ? "Datum izdavanja / stavke"
+                              : k === "Finansije" && name === "Plaćeno EUR"
+                                ? "Plaćeno EUR (za djelimičnu uplatu izaberite Na čekanju ili Dospjelo)"
+                                : name}
+                            {required ? " *" : ""}
+                            {type.startsWith("@") ? (
+                              <select {...props}>
+                                <option value="">Odaberi</option>
+                                {[
+                                  ...all(type.slice(1)),
+                                  ...s.refs.filter(
+                                    (r) => r.kind === type.slice(1),
+                                  ),
+                                ].map((r) => (
+                                  <option key={r.id} value={r.id}>
+                                    {first(r)}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : type.includes("|") ? (
+                              <select {...props}>
+                                {type.split("|").map((t) => (
+                                  <option key={t} value={t}>
+                                    {name === "Status" ? label(k, t) : t}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                {...props}
+                                type={type}
+                                step={type === "number" ? "0.01" : undefined}
+                                maxLength={500}
+                              />
+                            )}
+                          </label>
+                          {k === "Projekti" && name === "Mjesto" && (
+                            <CityPicker />
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                    {(k === "Zaposleni" || k === "Inventar") && (
+                      <>
+                        <label>
+                          Fotografija do 2 MB
+                          <input
+                            name="photo"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                          />
+                        </label>
+                        {edit.ext && (
+                          <label>
+                            Ukloni fotografiju
+                            <input type="checkbox" name="removePhoto" />
+                          </label>
+                        )}
+                      </>
+                    )}
+                    {(k === "Dokumenti" ||
+                      (k === "Refundacije" && !edit.id)) && (
+                      <label>
+                        Prilog do 5 MB
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.pdf"
+                          name="file"
+                          required={k === "Refundacije"}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <p role="alert">{err}</p>
+                  {k === "Zaposleni" && <Fund r={edit} />}
+                  {k === "Odsustva" && <Days r={edit} />}
+                  <footer>
+                    <button disabled={busy}>Sačuvaj</button>{" "}
+                    <button
+                      type="button"
+                      className="soft"
+                      onClick={() => {
+                        open(undefined);
+                        msg("");
+                      }}
+                    >
+                      Otkaži
+                    </button>
+                  </footer>
+                </form>
+              </div>
+            )}
+            {printing !== null && (
+              <PrintReport
+                kind={k}
+                rows={rows}
+                id={printing}
+                show={show}
+                admin={admin}
+                limited={limited}
+                close={() => printId(null)}
+              />
+            )}
+          </>
+        )}{" "}
       </main>
     </div>
   );

@@ -1,3 +1,4 @@
+import { ModulePanel, Profile } from "./module-panel";
 import { StatusBadge } from "./badge";
 import { useState } from "react";
 import { Row, statusKeys } from "./schema";
@@ -27,6 +28,7 @@ const post = (e: React.FormEvent<HTMLFormElement>) => {
   return new FormData(e.currentTarget);
 };
 export function Permissions({
+  profiles,
   self,
   rows,
   grants,
@@ -36,6 +38,7 @@ export function Permissions({
   uid,
   choose,
 }: {
+  profiles: Profile[];
   self: number;
   edit: (r: Row) => void;
   uid: string;
@@ -49,6 +52,7 @@ export function Permissions({
   const user = accounts.find((a) => String(a.id) === uid),
     worker = workers.find((r) => String(r.id) === user?.d.Radnik);
   const rules = grants.filter((r) => String(r.uid) === uid);
+  const profile = profiles.find((p) => String(p.uid) === uid);
   const personal = cap === "entry" || cap === "tasks" || cap === "hours";
   const team = workers.filter(
     (r) =>
@@ -110,7 +114,21 @@ export function Permissions({
               Uredi račun i vezu
             </button>
           </div>
-          {user.d.Uloga !== "Standard" ? (
+          {user.d.Uloga === "Standard" && (
+            <ModulePanel
+              key={uid + (profile?.d.version || "")}
+              uid={user.id}
+              profile={profile}
+              busy={busy}
+              send={send}
+            />
+          )}
+          {profile ? (
+            <p>
+              Projektne dodjele su isključene dok je aktivan pristup po
+              modulima.
+            </p>
+          ) : user.d.Uloga !== "Standard" ? (
             <p>
               Za precizna prava koristite ulogu Standard. Šire uloge imaju
               pristup prema opisu iznad.

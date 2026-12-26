@@ -64,24 +64,26 @@ export function PrintReport({
   const canFinance = !worker && !limited && finance;
   const allowedHours = !limited;
   const table = (headers: string[], lines: React.ReactNode[][]) => (
-    <table>
-      <thead>
-        <tr>
-          {headers.map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line, i) => (
-          <tr key={i}>
-            {line.map((cell, j) => (
-              <td key={j}>{cell || "—"}</td>
+    <div className="reportTable">
+      <table>
+        <thead>
+          <tr>
+            {headers.map((h) => (
+              <th key={h}>{h}</th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {lines.map((line, i) => (
+            <tr key={i}>
+              {line.map((cell, j) => (
+                <td key={j}>{cell || "—"}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
   const totals = (rs: Row[]) =>
     ["Prihod", "Trošak"].map((t) =>

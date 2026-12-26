@@ -1,3 +1,5 @@
+import { profile, changeModules, lookups } from "../module-access";
+import { assignable } from "../schema";
 import { scope, restrict, delegate } from "../../access.mjs";
 import { saveGoals } from "../../goals.mjs";
 import { desk, hoursAction } from "../../hours.mjs";
@@ -115,10 +117,36 @@ export async function POST(req: NextRequest) {
       [token],
     );
     if (!u) return error("Prijavite se.", 401);
-    const allowed = visible(u.role),
+    const modules = u.role === "Standard" ? await profile(q, u.id) : undefined;
+    const rights = modules?.rights;
+    const allowed = rights
+        ? assignable.filter((m) => ["read", "manage"].includes(rights[m]))
+        : visible(u.role),
       admin = u.role === "Admin",
       id = Number(get("id")),
       k = get("kind");
+    if (action === "modules") {
+      if (!admin) return error("Samo administrator uređuje prava.", 403);
+      await changeModules(q, u, get, check, assignable);
+      return NextResponse.json({});
+    }
+    if (
+      modules &&
+      ![
+        "load",
+        "password",
+        "notice",
+        "save",
+        "delete",
+        "file",
+        "photo",
+      ].includes(action) &&
+      !(
+        rights?.["Radni sati"] === "manage" &&
+        ["reviewHours", "submitHours"].includes(action)
+      )
+    )
+      return error("Modul nije dostupan. Kontaktirajte administratora.", 403);
     if (
       ["grant", "revoke", "siteStatus", "taskStatus", "assignTask"].includes(
         action,
@@ -135,7 +163,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({});
     }
     if (["submitHours", "reviewHours"].includes(action)) {
-      await hoursAction(q, u, check, get, action, id);
+      await hoursAction(
+        q,
+        { ...u, manageHours: rights?.["Radni sati"] === "manage" },
+        check,
+        get,
+        action,
+        id,
+      );
       return NextResponse.json({});
     }
     if (action === "password") {
@@ -172,13 +207,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({});
     }
     if (action === "load" || action === "notice") {
-      const rows = await q(
-        "select id,kind,d,ext,revision from records where kind=any($1) order by id desc",
-        [allowed],
-      );
+      const rows = !allowed.length
+        ? []
+        : await q(
+            "select id,kind,d,ext,revision from records where kind=any($1) order by id desc",
+            [allowed],
+          );
       const access = await scope(q, u);
       const worker = access.me?.id;
-      if (u.role === "Standard") restrict(rows, access);
+      if (!modules && u.role === "Standard") restrict(rows, access);
       const staff =
         u.role === "Standard"
           ? await q("select d from records where kind='Zaposleni'")
@@ -194,14 +231,14 @@ export async function POST(req: NextRequest) {
         for (const r of rows)
           if (r.kind === "Radni sati")
             for (const key of ["_submit", "_at", "_review"]) delete r.d[key];
-      const messages = notices(rows, u.role, worker);
+      const messages = notices(rows, modules ? "Pregled" : u.role, worker);
       const linked = (
         await q(
           "select worker from account_worker join accounts on uid=id where active",
         )
       ).map((x) => String(x.worker));
       const source =
-        u.role === "Standard" && worker
+        !modules && u.role === "Standard" && worker
           ? [
               ...rows,
               ...(await q(
@@ -209,7 +246,13 @@ export async function POST(req: NextRequest) {
               )),
             ]
           : rows;
-      const quick = await desk(q, u);
+      const quick =
+        modules && rights?.["Radni sati"] !== "manage"
+          ? null
+          : await desk(q, {
+              ...u,
+              manageHours: rights?.["Radni sati"] === "manage",
+            });
       for (const item of quick?.queue || [])
         messages.push({
           id: item.id,
@@ -224,7 +267,8 @@ export async function POST(req: NextRequest) {
             " h · " +
             item.site,
         });
-      messages.push(...invoiceNotices(source, u.role, worker, linked));
+      if (!modules || rights?.Finansije)
+        messages.push(...invoiceNotices(source, u.role, worker, linked));
       if (action === "notice") {
         const key = get("key");
         const targets = messages.filter((m) => key === "*" || key === m.key);
@@ -252,7 +296,7 @@ export async function POST(req: NextRequest) {
       );
       if (!admin)
         for (const row of rows)
-          if (row.kind === "Inventar") {
+          if (row.kind === "Inventar" && rights?.Inventar !== "manage") {
             for (const n of [
               "Nabavna cijena EUR",
               "Servis EUR",
@@ -278,7 +322,7 @@ export async function POST(req: NextRequest) {
               Status: a.active ? "Aktivan" : "Neaktivan",
             },
           });
-      if (u.role === "Standard")
+      if (!modules && u.role === "Standard")
         for (const r of rows) {
           if (r.kind === "Projekti")
             for (const n of [
@@ -300,8 +344,11 @@ export async function POST(req: NextRequest) {
         u,
         rows,
         quick,
-        grants: access.grants,
-        team: access.team,
+        moduleRights: rights || null,
+        profiles: admin ? await q("select uid,d from module_profiles") : [],
+        refs: rights ? await lookups(q, rows, rights) : [],
+        grants: modules ? [] : access.grants,
+        team: modules ? [] : access.team,
         messages: messages.map((m) => ({ ...m, seen: seen.has(m.key) })),
         audit: admin
           ? await q("select * from audit order by id desc limit 60")
@@ -309,17 +356,18 @@ export async function POST(req: NextRequest) {
         goals: allowed.includes("Finansije")
           ? await q("select period,d,revision,seeded from annual_goals")
           : [],
-        labels: await q("select d from records where kind='Oznake'"),
+        labels: (await q("select d from records where kind='Oznake'")).filter(
+          (x) => !modules || allowed.includes(x.d.Modul),
+        ),
       });
     }
     if (
       action === "photo" &&
-      allowed.includes("Zaposleni") &&
-      allowed.includes("Inventar")
+      (allowed.includes("Zaposleni") || allowed.includes("Inventar"))
     ) {
       const [photo] = await q(
-        "select attachment from records where id=$1 and kind in ('Zaposleni','Inventar') and ext='webp'",
-        [id],
+        "select attachment from records where id=$1 and kind=any($2) and ext='webp'",
+        [id, allowed.filter((v) => v === "Inventar" || v === "Zaposleni")],
       );
       if (!photo) return error("Nema fotografije", 404);
       return new Response(photo.attachment, {
@@ -347,7 +395,7 @@ export async function POST(req: NextRequest) {
         },
       });
     }
-    if (!admin || !allowed.includes(k))
+    if ((!admin && rights?.[k] !== "manage") || !allowed.includes(k))
       return error("Nemate pravo izmjene.", 403);
     check(
       ["save", "delete"].includes(action) &&
@@ -355,6 +403,13 @@ export async function POST(req: NextRequest) {
         id >= 0,
     );
     await q("begin");
+    if (modules) {
+      await q("select pg_advisory_xact_lock(3478,12)");
+      check(
+        (await profile(q, u.id))?.version === modules.version,
+        "Prava su promijenjena.",
+      );
+    }
     const payroll = ["Plate", "Refundacije"].includes(k);
     if (payroll) check(action === "save", "Koristite storno.");
     let details = "";
@@ -506,6 +561,8 @@ export async function POST(req: NextRequest) {
               args,
             )
           )[0].id;
+        if (d.Uloga !== "Standard")
+          await q("delete from module_profiles where uid=$1", [result]);
         const [was] = await q(
           "select worker from account_worker where uid=$1",
           [result],
@@ -526,6 +583,24 @@ export async function POST(req: NextRequest) {
             d.Radnik,
           ]);
       } else {
+        if (modules && k === "Projekti") {
+          const old = id
+            ? (await q("select d from records where id=$1", [id]))[0].d
+            : {};
+          check(
+            (old.Odgovorni || "") === (d.Odgovorni || ""),
+            "Odgovornu osobu određuje administrator.",
+          );
+        }
+        if (modules && k === "Zaposleni") {
+          const current = id
+            ? (await q("select d from records where id=$1", [id]))[0].d
+            : {};
+          for (const name of ["Osnovna mjesečna plata EUR", "Satnica EUR"]) {
+            check(!d[name], "Iznose plate uređuje administrator.");
+            d[name] = current[name] || "";
+          }
+        }
         if (k === "Odsustva" || k === "Zaposleni")
           await guardLeave(q, k, id, d, f);
         if (k === "Projekti" && (d.Širina || d.Dužina)) {

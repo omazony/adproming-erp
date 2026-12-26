@@ -49,11 +49,25 @@ try {
             .all())
             if (!(await input.isChecked())) await input.check();
           const text = await p.locator(".paper").innerText();
+          const target = detail
+            ? await p.locator(".tools select").nth(1).inputValue()
+            : "";
+          const link = kind === "Zaposleni" ? "Radnik" : "Projekt";
+          const ids = new Set(
+            rows
+              .filter(
+                (r) => r.kind === kind && (!target || String(r.id) === target),
+              )
+              .map((r) => String(r.id)),
+          );
+          const total =
+            rows
+              .filter((r) => r.kind === "Radni sati" && ids.has(r.d[link]))
+              .reduce((n, r) => n + Math.round(Number(r.d.Sati) * 100), 0) /
+            100;
           assert(
-            text.includes(
-              detail ? (kind === "Zaposleni" ? "32 h" : "64 h") : "192 h",
-            ),
-            text.slice(0, 140),
+            text.includes(new Intl.NumberFormat("de-DE").format(total) + " h"),
+            "Neispravan zbir sati",
           );
           assert(
             await p

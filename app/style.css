@@ -1866,3 +1866,56 @@ aside .outlineLogo {
 .line:has(.statusBadge) > em {
   flex: none;
 }
+.modulePanel {
+  background: #f3f7fb;
+  border-radius: 16px;
+  border: 1px solid #dae5ef;
+  padding: 16px;
+  margin: 14px 0;
+}
+.modulePanel h3,
+.moduleActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.modulePanel .saveModules {
+  margin: 14px 0;
+}
+.moduleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 10px;
+}
+.moduleGrid label {
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #dce4ed;
+  padding: 12px;
+}
+.moduleGrid label.granted {
+  background: #e0f6ee;
+  border-color: #53ab92;
+}
+.lockedModule {
+  text-align: center;
+  padding: 48px 18px;
+  color: #264767;
+}
+.lockedModule button {
+  margin: 6px;
+}
+nav button svg[aria-label="Zaključano"] {
+  opacity: 0.65;
+}
+
+@media screen and (max-width: 900px) {
+  .reportTable {
+    overflow-x: auto;
+  }
+  .reportTable table {
+    table-layout: auto;
+  }
+}

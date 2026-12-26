@@ -1,3 +1,4 @@
+import { moduleTable } from "../module-table.mjs";
 import { accessTable } from "../access.mjs";
 import { goalsTable, seedGoals } from "../goals.mjs";
 import { payDemo } from "../pay.mjs";
@@ -26,6 +27,7 @@ const tables = [
   ...noticeTables,
   goalsTable,
   accessTable,
+  moduleTable,
 ];
 function adapter(c: PoolConnection) {
   return {
@@ -41,6 +43,7 @@ function adapter(c: PoolConnection) {
           "select id from demo_version where id=1 for update",
         )
         .replace("kind=any($1)", "kind in ($1)")
+        .replace("kind=any($2)", "kind in ($2)")
         .replace(
           "d->>'Ime i prezime'",
           `json_unquote(json_extract(d,'$."Ime i prezime"'))`,

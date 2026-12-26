@@ -96,7 +96,7 @@ export function Employee({ asset, row, rows, show, back, edit, file }: Props) {
             "Satnica EUR",
             "Napomena",
           ]
-            .filter((n) => edit || !n.endsWith("EUR"))
+            .filter((n) => !n.endsWith("EUR") || Object.hasOwn(row.d, n))
             .map((n) => (
               <div key={n}>
                 {n}

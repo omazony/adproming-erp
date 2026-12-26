@@ -67,3 +67,11 @@ export function statusKeys(mod: string) {
         ?.type.split("|") || []
     : [];
 }
+
+export const assignable = [
+  "Kontrolna ploča",
+  "Izvještaji",
+  ...Object.keys(modules).filter(
+    (k) => !["Postavke", "Oznake", "Plate", "Refundacije"].includes(k),
+  ),
+];

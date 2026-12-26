@@ -22,6 +22,7 @@ export async function desk(q, u) {
   const lead = (s) => !!worker && s.d.Odgovorni === worker;
   const canReview =
     u.role === "Admin" ||
+    u.manageHours ||
     rows.some((r) => r.kind === "Projekti" && lead(r)) ||
     access.grants.some((g) => g.cap === "hours");
   const options = access.people
@@ -33,6 +34,7 @@ export async function desk(q, u) {
         .filter(
           (s) =>
             u.role === "Admin" ||
+            u.manageHours ||
             (p.d.Projekt === String(s.id) &&
               (String(p.id) === worker ||
                 lead(s) ||
@@ -61,6 +63,7 @@ export async function desk(q, u) {
     else if (d._submit === String(u.id)) {
       if (
         u.role === "Admin" ||
+        u.manageHours ||
         options.some(
           (p) =>
             p.id === d.Radnik && p.sites.some((site) => site.id === d.Projekt),
@@ -70,6 +73,7 @@ export async function desk(q, u) {
     } else if (
       d.Status === "Na čekanju" &&
       (u.role === "Admin" ||
+        u.manageHours ||
         (worker &&
           (s?.Odgovorni === worker ||
             (permits(access.grants, "hours", d.Projekt, d.Radnik) &&

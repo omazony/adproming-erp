@@ -1,4 +1,5 @@
 ﻿import {
+  LockKeyhole,
   LayoutDashboard,
   Users,
   Building2,
@@ -40,10 +41,12 @@ export function Icon({ name }: { name: string }) {
   return <Glyph size={19} strokeWidth={1.8} aria-hidden />;
 }
 export function Menu({
+  locked,
   menu,
   current,
   nav,
 }: {
+  locked?: (m: string) => boolean;
   menu: string[];
   current: string;
   nav: (m: string) => void;
@@ -91,7 +94,11 @@ export function Menu({
                   key={m}
                   onClick={() => nav(m)}
                 >
-                  <Icon name={m} />
+                  {locked?.(m) ? (
+                    <LockKeyhole size={18} aria-label="Zaključano" />
+                  ) : (
+                    <Icon name={m} />
+                  )}
                   {m}
                 </button>
               ))}

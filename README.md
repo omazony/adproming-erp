@@ -33,7 +33,7 @@ Početne nasumične lozinke nalaze se u .local/IME.txt samo na računaru gdje je
 |3|Zapošljavanje|Kandidati, izvor, bilješke i selekcija|
 |3|Zadaci|Osoba, projekt, rok, prioritet i kolone po statusu. Promjena statusa kroz uređivanje|
 |3|Izvještaji|Zbirovi sati za radnike i projekte, finansije i plan za projekte, CSV|
-|3|Postavke|Računi i tri fiksne uloge, pregled posljednjih 60 izmjena, ekran Oznake za promjenu naziva postojećih statusa|
+|3|Postavke|Računi, uloge i prava po modulima, pregled posljednjih 60 izmjena, ekran Oznake za promjenu naziva postojećih statusa|
 
 Počnite s partnerom, zatim projektom i zaposlenim. Pretražite tabelu po vrijednosti polja ili imenu povezanog zapisa. CSV izvozi prikazane redove s razdjelnikom tačka-zarez. Prije brisanja potvrdite izbor. Zaštićeni zapis prvo odvežite u povezanim evidencijama. Kopije i privremene lozinke nikad ne dodavati u Git.
 
@@ -108,3 +108,11 @@ Provjera u pregledniku na lokalnom demu nakon migracije i pokretanja: `node annu
 2. Odaberite projekt i pravo za pregled, promjenu statusa projekta, odobravanje sati ili dodjelu zadataka i promjenu statusa zadataka. Za sate i zadatke odaberite konkretnu osobu ili cijeli tim uključujući buduće aktivne radnike. Ponovite za druga prava. Za ukidanje koristite **Ukini**.
 3. Uloga Standard vidi projekte svojih zadataka i rasporeda, projekte koje vodi te izričito dodijeljene projekte. Odgovorni na projektu već odobrava sate drugih osoba za cijeli projekt. To ovlaštenje mijenja se na kartonu projekta. Dodatna prava su u odjeljku **Moja ovlaštenja**. Bez veze s aktivnim radnikom standardni račun nema pristup poslovnim evidencijama.
 4. Zaštita na serveru provjerava prava za svaku radnju, uključujući aktivni raspored člana tima. Deaktivacija računa ili promjena povezanog radnika briše dodatna prava. Pri promjeni projekta radnika uklanjaju se specifične dodjele za tu osobu. Administrativne promjene upisuju se u dnevnik.
+
+### Pristup po modulima
+
+U Postavkama odaberite aktivan račun uloge Standard. Opcija **Samo odabrani moduli** zamjenjuje uobičajena prava po osobi i projektu. Stare dodjele se ne primjenjuju dok je ovaj režim uključen. Pregled omogućava čitanje i CSV dostupnih zapisa. Upravljanje vrijedi za cijeli modul i uključuje dozvoljene izmjene. Ploča i izvještaji koriste samo odobrene izvore. Postavke, oznake, plate i refundacije nisu dostupne preko ovog režima.
+
+Za skladištara izaberite **Samo inventar**, provjerite da je upravljanje označeno samo uz Inventar, zatim sačuvajte. Imena radnika i nazivi projekata služe za zaduženja. Nedostupni moduli prikazuju uputu da se korisnik obrati administratoru. Prazan izbor zaključava sve module. Promjena prava prekida postojeće sesije. Za vraćanje na redovna prava odaberite Standard i sačuvajte.
+
+Lokalna provjera na testnoj bazi nakon migracije i pokretanja aplikacije koristi `node module-test.mjs`. Test kreira privremeni Standard račun, provjerava pristup i na kraju ga deaktivira. Administrativni trag ostaje sačuvan.
