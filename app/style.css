@@ -553,6 +553,9 @@ form,
     padding: 9px 11px;
     font-size: 14px;
   }
+  td:has(> .statusBadge) {
+    flex-wrap: wrap;
+  }
   td[data-label]:before {
     content: attr(data-label);
     color: #486279;
@@ -1169,8 +1172,11 @@ body:has(.printing) {
   line-height: 1.35;
   font-style: normal;
   text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  flex: none;
+  min-width: max-content;
+  word-break: normal;
+  overflow-wrap: normal;
   color: var(--ink);
   background: var(--tint);
 }
@@ -1848,4 +1854,15 @@ aside .outlineLogo {
     grid-template-columns: 1fr;
     gap: 8px;
   }
+}
+
+.line:has(.statusBadge) {
+  flex-wrap: wrap;
+}
+.line:has(.statusBadge) > span:first-child {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.line:has(.statusBadge) > em {
+  flex: none;
 }
