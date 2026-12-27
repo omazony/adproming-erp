@@ -1,3 +1,4 @@
+import { history, tracking } from "../history";
 import { profile, changeModules, lookups } from "../module-access";
 import { assignable } from "../schema";
 import { scope, restrict, delegate } from "../../access.mjs";
@@ -67,8 +68,10 @@ export async function POST(req: NextRequest) {
     return error("Prevelik zahtjev");
   const db = await connect().catch(() => null);
   if (!db) return error("Baza nije dostupna.", 503);
-  const q = async (sql: string, args: unknown[] = []) =>
-    (await db.query(sql, args)).rows;
+  let q: (sql: string, args?: unknown[]) => Promise<any[]> = async (
+    sql: string,
+    args: unknown[] = [],
+  ) => (await db.query(sql, args)).rows;
   try {
     const f = await req.formData(),
       get = (key: string) => String(f.get(key) ?? "").trim();
@@ -125,6 +128,13 @@ export async function POST(req: NextRequest) {
       admin = u.role === "Admin",
       id = Number(get("id")),
       k = get("kind");
+    if (action === "history") {
+      if (!admin) return error("Samo administrator ima pristup.", 403);
+      return NextResponse.json(await history(q, get), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    q = tracking(q, u, action);
     if (action === "modules") {
       if (!admin) return error("Samo administrator uređuje prava.", 403);
       await changeModules(q, u, get, check, assignable);
@@ -351,7 +361,9 @@ export async function POST(req: NextRequest) {
         team: modules ? [] : access.team,
         messages: messages.map((m) => ({ ...m, seen: seen.has(m.key) })),
         audit: admin
-          ? await q("select * from audit order by id desc limit 60")
+          ? await q(
+              "select id,actor,at_time,event from audit order by id desc limit 60",
+            )
           : [],
         goals: allowed.includes("Finansije")
           ? await q("select period,d,revision,seeded from annual_goals")

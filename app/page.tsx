@@ -1,4 +1,5 @@
 ﻿"use client";
+import History from "./history-panel";
 import { ProjectCard, RecordFrame, Sections } from "./profile";
 import { defaults, orderRows, SortTitle, ViewControls } from "./grid-view";
 import {
@@ -1437,17 +1438,7 @@ export default function Page() {
                   </div>
                   {!list.length && <p>Nema zapisa za prikaz.</p>}
                 </article>
-                {k === "Postavke" && (
-                  <article>
-                    <h3>Dnevnik izmjena</h3>
-                    {s.audit.map((a) => (
-                      <p key={a.id}>
-                        {new Date(a.at_time).toLocaleString("bs")} · {a.actor} ·{" "}
-                        {a.event}
-                      </p>
-                    ))}
-                  </article>
-                )}
+                {k === "Postavke" && <History latest={s.audit[0]?.id} />}
               </>
             )}
             {edit && (
