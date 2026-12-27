@@ -374,7 +374,7 @@ export function ProjectMap({
               <StatusBadge status={r.d.Status} text={show(r, "Status")} />
               {!r.d.Širina && " · Bez koordinata"}
             </span>
-            <em>Raspoređeni · {r.d._count}</em>
+            <em className="siteCrew">Raspoređeni · {r.d._count}</em>
           </button>
           {r.d.Širina && r.d.Dužina && (
             <button

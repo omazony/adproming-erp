@@ -101,7 +101,7 @@ export function Annual({
                 ? "#b21419"
                 : i
                   ? "#087860"
-                  : "#1e5185";
+                  : "#384956";
           const diff = target - v;
           return (
             <article key={i}>

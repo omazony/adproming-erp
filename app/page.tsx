@@ -546,6 +546,10 @@ export default function Page() {
     </button>
   );
   const dashboardTasks = all("Zadaci").filter((r) => r.d.Status !== "Završeno");
+  const sites = projects.filter((p) => p.d.Status === "Aktivan");
+  const siteCrew = new Map(
+    sites.map((p) => [String(p.id), Number(p.d._count || 0)]),
+  );
   const homeLogo = (
     <button
       type="button"
@@ -805,6 +809,48 @@ export default function Page() {
                   }}
                 />
               )}
+            {k === home && !limited && can("Projekti") && can("Zaposleni") && (
+              <section className="fieldOps" aria-label="Raspored gradilišta">
+                <div>
+                  <b>Na gradilištima</b>
+                  <span>
+                    {sites.reduce(
+                      (n, p) => n + (siteCrew.get(String(p.id)) || 0),
+                      0,
+                    )}{" "}
+                    raspoređenih · {sites.length} aktivnih projekata
+                  </span>
+                </div>
+                {sites
+                  .slice()
+                  .sort(
+                    (a, b) =>
+                      (siteCrew.get(String(b.id)) || 0) -
+                      (siteCrew.get(String(a.id)) || 0),
+                  )
+                  .slice(0, 3)
+                  .map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => {
+                        nav("Projekti");
+                        selectPerson(p.id);
+                      }}
+                    >
+                      <span>
+                        {p.d.Naziv}
+                        <small>{p.d.Mjesto}</small>
+                      </span>
+                      <b aria-label="Raspoređeni">
+                        {siteCrew.get(String(p.id)) || 0}
+                      </b>
+                    </button>
+                  ))}
+                <button className="allSites" onClick={() => nav("Projekti")}>
+                  Svi projekti →
+                </button>
+              </section>
+            )}
             {!limited && !locked("Finansije") && k === home && (
               <Annual
                 rows={finance}
@@ -1172,7 +1218,20 @@ export default function Page() {
                         active={kanban ? "Kanban" : "Lista"}
                         choose={(n) => boardMode(n === "Kanban")}
                       />
-                      <TaskStats tasks={list} name={(r) => show(r, "Radnik")} />
+                      {kanban ? (
+                        <details className="teamSummary">
+                          <summary>Učinak po radniku</summary>
+                          <TaskStats
+                            tasks={list}
+                            name={(r) => show(r, "Radnik")}
+                          />
+                        </details>
+                      ) : (
+                        <TaskStats
+                          tasks={list}
+                          name={(r) => show(r, "Radnik")}
+                        />
+                      )}
                     </>
                   )}
                   {k === "Zadaci" && kanban && (
